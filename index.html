@@ -178,7 +178,7 @@ const permissionList=[
 ];
 function can(k){return perms.has("*")||perms.has(k)}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function msg(id,t,ok=false){const e=$(id);if(e){let text=String(t??"");if(/product_units_identifier_unique|duplicate key.*identifier/i.test(text))text="هيدا الرقم التسلسلي أو IMEI مسجّل من قبل. فتّش عنه بالمخزون قبل ما تضيفه.";else if(/products_barcode_unique|duplicate key.*barcode/i.test(text))text="هيدا الباركود مستخدم لصنف تاني. جرّب امسحه أو اختار الصنف الموجود.";e.textContent=text;e.style.color=ok?"#58d6a6":"#ffbdad"}}
+function msg(id,t,ok=false){const e=$(id);if(e){let text=String(t??"");if(/products_name_ci_unique|products_barcode_ci_unique|duplicate key.*products_/i.test(text))text="هيدا الصنف أو الباركود مسجّل من قبل. افتح الصنف الموجود بدل إضافته مرة تانية.";else if(/product_units_identifier_unique|duplicate key.*identifier/i.test(text))text="هيدا الرقم التسلسلي أو IMEI مسجّل من قبل. فتّش عنه بالمخزون قبل ما تضيفه.";e.textContent=text;e.style.color=ok?"#58d6a6":"#ffbdad"}}
 async function call(fn,args){const {data,error}=await db.rpc(fn,args);if(error)throw error;return data}
 async function loadContext(u){
  user=u;const {data:p,error}=await db.from("profiles").select("*").eq("id",u.id).single();if(error)throw error;if(!p?.active)throw Error("الحساب غير مفعّل");profile=p;
@@ -477,10 +477,10 @@ async function productPage(h){
    if(!name)throw Error("اسم المنتج مطلوب");if(!Number.isFinite(buy)||buy<0||!Number.isFinite(sell)||sell<0)throw Error("تحقّق من الأسعار");if(!Number.isFinite(qty)||qty<0)throw Error("الكمية الافتتاحية غير صالحة");if(trackingType==="imei"&&qty>0)throw Error("لصنف IMEI، خلّي الكمية الافتتاحية صفر وسجّل الأجهزة مع أرقامها عبر فاتورة المشتريات.");
    const {data:catalog,error:catalogError}=await db.from("products").select("id,name,barcode,image_url").limit(1500);if(catalogError)throw catalogError;
    const norm=v=>String(v||"").trim().toLocaleLowerCase("ar");
-   const sameName=(catalog||[]).filter(p=>norm(p.name)===norm(name));
-   if(sameName.length){const found=sameName.slice(0,5).map(p=>p.name).join("، ");if(!window.confirm("تنبيه: في صنف مسجّل بنفس الاسم («"+found+"»). بدك تكمل وتضيف صنف جديد رغم وجوده؟"))throw Error("تم إلغاء الإضافة لتفادي تكرار اسم الصنف.");}
-   if(barcode){const sameCode=(catalog||[]).find(p=>norm(p.barcode)===norm(barcode));if(sameCode)throw Error("الباركود مستخدم مسبقاً مع الصنف: "+sameCode.name+". افتح الصنف الموجود بدل ما تسجّله مرة تانية.");}
-   if(newImageData){const sameImage=(catalog||[]).find(p=>p.image_url&&p.image_url===newImageData);if(sameImage&&!window.confirm("تنبيه: نفس الصورة مستخدمة مسبقاً للصنف «"+sameImage.name+"». بدك تكمل رغم تكرار الصورة؟"))throw Error("تم إلغاء الإضافة لأن الصورة مستخدمة من قبل.");}
+   const sameName=(catalog||[]).find(p=>norm(p.name)===norm(name));
+   if(sameName)throw Error("هيدا الصنف موجود من قبل باسم «"+sameName.name+"». ما فيك تضيفه مرتين؛ افتح الصنف الموجود وعدّل مخزونه إذا لزم.");
+   if(barcode){const sameCode=(catalog||[]).find(p=>norm(p.barcode)===norm(barcode));if(sameCode)throw Error("هيدا الباركود مستخدم من قبل مع الصنف «"+sameCode.name+"». ما فيك تحفظه مرة تانية.");}
+   if(newImageData){const sameImage=(catalog||[]).find(p=>p.image_url&&p.image_url===newImageData);if(sameImage)throw Error("هيدي الصورة مستخدمة من قبل مع الصنف «"+sameImage.name+"». ما فيك تضيفها مرة تانية.");}
    const result=await call("create_pos_product",{p_branch_id:branchId,p_name:name,p_barcode:barcode,p_category:null,p_tracking_type:trackingType,p_protector_type:null,p_purchase_price_usd:buy,p_sell_price_usd:sell,p_opening_quantity:qty});
    if(!result?.product_id)throw Error("لم يتم إرجاع رقم المنتج");
    if(newImageData){const {error}=await db.from("products").update({image_url:newImageData}).eq("id",result.product_id);if(error)throw Error("تم إنشاء المنتج لكن تعذّر حفظ الصورة: "+error.message)}
