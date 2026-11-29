@@ -437,7 +437,7 @@ async function salesPage(h){
   }
   const money=n=>Math.round(n).toLocaleString("en-US"),usdFmt=n=>"$"+n.toFixed(2);
   const prefix=includeDraft?"الحساب المتوقع قبل إضافة الصنف: ":"إجمالي الفاتورة: ";
-  if(!Number.isFinite(rate)||rate<=0){el.textContent=prefix+usdFmt(total)+" — أدخل سعر الصرف لاحتساب الليرة.";return}
+  if(!Number.isFinite(rate)||rate<=0){el.textContent=prefix+usdFmt(total)+" — اعتمد سعر الصرف من الإعدادات لاحتساب الليرة.";return}
   if(total<=0){el.textContent="اختار صنف وحدّد الكمية والسعر ليظهر حساب المبيع.";return}
   const neededLbp=Math.ceil(Math.max(0,total-usd)*rate),diffLbp=neededLbp-lbp;
   let status="";
@@ -479,7 +479,7 @@ async function salesPage(h){
   try{
    const rate=Number(fx?.lbp_per_usd||0),total=cart.reduce((a,x)=>a+x.quantity*x.unit_price_usd,0),usd=Number($("payUsd").value),lbp=Number($("payLbp").value)*1000;
    if(!cart.length)throw Error("أضف صنفاً");
-   if(!Number.isFinite(rate)||rate<=0)throw Error("أدخل سعر الصرف أو احفظه من الإعدادات");
+   if(!Number.isFinite(rate)||rate<=0)throw Error("اعتمد سعر الصرف من الإعدادات أولاً");
    if(!Number.isFinite(usd)||!Number.isFinite(lbp)||usd<0||lbp<0)throw Error("مبلغ الدفع غير صالح");
    const paid=usd+lbp/rate,due=Math.max(0,total-paid),change=Math.max(0,paid-total);
    if(due>0.000001){
@@ -715,7 +715,7 @@ async function topupsPage(h){
     '</tbody></table></div></div>';
   h.querySelectorAll("[data-topup-cat]").forEach(b=>b.onclick=()=>{activeCategory=b.dataset.topupCat;render()});
   const cost=$("tCost"),costCurrency=$("tCostCurrency"),sell=$("tSell"),qty=$("tQty"),monthsInput=$("tMonths"),amountInput=$("tAmount"),totals=$("tTotals"),payUsd=$("tPayUsd"),payLbp=$("tPayLbp");
-  const updateTotals=()=>{if(!totals)return;const q=activeCategory==="cards"?(Number(qty?.value)||0):1,rawCost=(Number(cost?.value)||0)*q,costUsd=costCurrency?.value==="USD"?rawCost:0,costLbp=costCurrency?.value==="LBP"?rawCost*1000:0,unitSell=activeCategory==="dollars"?Number(amountInput?.value||2)*100000:activeCategory==="months"?Number(monthsInput?.value||1)*300000:Number(sell?.value||0)*1000,v=activeCategory==="cards"?unitSell*q:unitSell,rate=Number(fx?.lbp_per_usd||0),usd=Math.max(0,Number(payUsd?.value)||0),lbp=Math.max(0,Number(payLbp?.value)||0)*1000,paid=usd*rate+lbp,diff=v-paid;let status=rate>0?(diff>0?" · المتبقي "+Math.ceil(diff).toLocaleString("en-US")+" ل.ل":diff<0?" · زيادة الدفع "+Math.round(-diff).toLocaleString("en-US")+" ل.ل":" · مدفوع بالكامل"):" · أدخل سعر الصرف";totals.textContent="الإجمالي: الكلفة "+(costCurrency?.value==="USD"?"$"+rawCost.toFixed(2):costLbp.toLocaleString("en-US")+" ل.ل")+" · مبيع "+v.toLocaleString("en-US")+" ل.ل · المقبوض $"+usd.toFixed(2)+" + "+lbp.toLocaleString("en-US")+" ل.ل"+status};
+  const updateTotals=()=>{if(!totals)return;const q=activeCategory==="cards"?(Number(qty?.value)||0):1,rawCost=(Number(cost?.value)||0)*q,costUsd=costCurrency?.value==="USD"?rawCost:0,costLbp=costCurrency?.value==="LBP"?rawCost*1000:0,unitSell=activeCategory==="dollars"?Number(amountInput?.value||2)*100000:activeCategory==="months"?Number(monthsInput?.value||1)*300000:Number(sell?.value||0)*1000,v=activeCategory==="cards"?unitSell*q:unitSell,rate=Number(fx?.lbp_per_usd||0),usd=Math.max(0,Number(payUsd?.value)||0),lbp=Math.max(0,Number(payLbp?.value)||0)*1000,paid=usd*rate+lbp,diff=v-paid;let status=rate>0?(diff>0?" · المتبقي "+Math.ceil(diff).toLocaleString("en-US")+" ل.ل":diff<0?" · زيادة الدفع "+Math.round(-diff).toLocaleString("en-US")+" ل.ل":" · مدفوع بالكامل"):" · اعتمد سعر الصرف من الإعدادات";totals.textContent="الإجمالي: الكلفة "+(costCurrency?.value==="USD"?"$"+rawCost.toFixed(2):costLbp.toLocaleString("en-US")+" ل.ل")+" · مبيع "+v.toLocaleString("en-US")+" ل.ل · المقبوض $"+usd.toFixed(2)+" + "+lbp.toLocaleString("en-US")+" ل.ل"+status};
   [cost,costCurrency,sell,qty,monthsInput,amountInput,payUsd,payLbp].filter(Boolean).forEach(el=>el.addEventListener("input",updateTotals));updateTotals();
   if(!$("saveTopup"))return;
   $("saveTopup").onclick=async()=>{
