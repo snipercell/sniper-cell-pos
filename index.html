@@ -699,7 +699,7 @@ async function maintenancePage(h){
 async function topupsPage(h){
  if(!can("topups.view")&&!can("topups.create"))throw Error("لا تملك صلاحية التعبئة");
  if(!branchId)throw Error("اختار فرعاً أولاً");
- const [{data:r,error},{data:fx,error:fxError}]=await Promise.all([db.from("topups").select("*").eq("branch_id",branchId).order("created_at",{ascending:false}).limit(300),db.from("branch_fx_rates").select("lbp_per_usd").eq("branch_id",branchId).maybeSingle()]);
+ const [{data:r,error},{data:fx,error:fxError}]=await Promise.all([db.from("topups").select("*").eq("branch_id",branchId).order("created_at",{ascending:false}).limit(300),db.from("app_fx_rate").select("lbp_per_usd").eq("singleton",true).maybeSingle()]);
  if(error)throw error;if(fxError)throw fxError;
  let activeCategory="dollars";
  const labels={dollars:"بيع دولارات",months:"بيع أشهر",cards:"بيع كروت"};
