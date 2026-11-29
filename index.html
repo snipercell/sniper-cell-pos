@@ -133,6 +133,16 @@ html[data-theme="light"] .login-card:before{border-color:rgba(48,119,191,.14);bo
 #buyCart .notice span{color:#fff!important;line-height:1.7}
 #buyCart .notice .btn.red{flex-shrink:0}
 html[data-theme="light"] #buyCart .notice{background:linear-gradient(135deg,#1764b5 0%,#104b91 100%)!important;border-color:#70b4ff!important;color:#fff!important}
+
+/* Make the new-product area in Purchases unmistakable */
+#buyNewProduct.notice{background:linear-gradient(145deg,#123f75 0%,#0d2d55 100%)!important;border:2px solid #4b9df0!important;border-right:6px solid #79bdff!important;border-radius:16px!important;padding:18px!important;color:#fff!important;box-shadow:0 8px 24px rgba(10,65,125,.32),inset 0 1px 0 rgba(255,255,255,.14)!important}
+#buyNewProduct h3{color:#fff!important;font-size:19px!important;font-weight:850!important;margin:0 0 14px!important}
+#buyNewProduct label{color:#e7f3ff!important;font-weight:750!important}
+#buyNewProduct input:not([type=checkbox]),#buyNewProduct select,#buyNewProduct textarea{background:#f8fbff!important;color:#152b45!important;border:2px solid #82baff!important;border-radius:10px!important}
+#buyNewProduct input::placeholder,#buyNewProduct textarea::placeholder{color:#71859c!important}
+#buyNewProduct .muted,#buyNewProduct .msg{color:#d7eaff!important}
+#buyNewProduct .btn{border:1px solid #a7d2ff!important;box-shadow:0 5px 15px rgba(0,0,0,.22)!important}
+html[data-theme="light"] #buyNewProduct.notice{background:linear-gradient(145deg,#155da8 0%,#10457f 100%)!important;color:#fff!important}
 </style></head><body>
 <section id="recoveryView" class="login-wrap hidden"><div class="card login-card"><div class="brand"><div class="mark">POS</div><div><b class="brand-name">نظام نقاط البيع</b><div class="muted" style="font-size:12px">إعداد كلمة المرور</div></div></div><h1>تعيين كلمة مرور جديدة</h1><p class="muted">أدخل الكود الذي وصلك بالبريد، ثم اختر كلمة مرور جديدة.</p><form id="recoveryForm"><label>البريد الإلكتروني</label><input id="recoveryEmail" type="email" readonly required><label>كود التحقق من البريد</label><input id="recoveryCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}" required><label>كلمة المرور الجديدة</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><label>تأكيد كلمة المرور</label><input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" required><button class="btn wide" id="savePassword">حفظ كلمة المرور</button><div id="recoveryMsg" class="msg"></div></form></div></section>
 <section id="loginView" class="login-wrap"><div class="card login-card">
