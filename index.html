@@ -280,6 +280,18 @@ async function scanBarcode(onDetected,messageId){
 }
 function branchSelect(){return '<select id="branchPick">'+branches.map(b=>'<option value="'+b.id+'" '+(b.id===branchId?'selected':'')+'>'+esc(b.name)+'</option>').join("")+'</select>'}
 async function home(h){const currentBranch=branches.find(b=>b.id===branchId);const notice=currentBranch?'الفرع الحالي: '+esc(currentBranch.name)+' — يمكنك البدء بإضافة المنتجات والمخزون.':'ابدأ بإنشاء فرع، ثم أضف المنتجات والمخزون. لا توجد أسماء أو فروع جاهزة مسبقاً.';h.innerHTML='<div class="panel"><div class="sectionhead"><h2>مرحباً '+esc(profile.full_name||profile.username)+'</h2><span class="tag">بيئة Testing</span></div><p class="muted">'+(currentBranch?'تم تحديد الفرع ويمكنك العمل عليه.':'اختر الفرع للعمل عليه. الأقسام تظهر حسب الصلاحيات الممنوحة لحسابك.')+'</p><label>الفرع الحالي</label>'+branchSelect()+'</div><div class="grid"><div class="panel"><h3>حالة الحساب</h3><p>الدور: '+esc(profile.role)+'</p><p>الفروع المتاحة: '+branches.length+'</p><p>الصلاحيات: '+(perms.has("*")?"كاملة":perms.size)+'</p></div><div class="panel"><h3>تنبيه</h3><p class="muted">'+notice+'</p></div></div>';
+
+ if(can("settings.manage")){
+  const {data:fxPending,error:fxPendingError}=await db.from("fx_rate_change_requests").select("id,requested_by").eq("status","pending").limit(1);
+  if(fxPendingError)throw fxPendingError;
+  if(fxPending?.length){
+   const noticePanel=document.createElement("div");noticePanel.className="panel notice";
+   const noticeText=document.createElement("p");noticeText.textContent=fxPending[0].requested_by===user.id?"طلب تعديل سعر الصرف الذي أرسلته بانتظار مدير آخر.":"🔔 يوجد طلب تعديل سعر صرف بانتظار موافقتك أو رفضك.";
+   const openSettings=document.createElement("button");openSettings.className="btn";openSettings.type="button";openSettings.textContent="مراجعة طلب سعر الصرف";openSettings.onclick=()=>renderPage("settings");
+   noticePanel.append(noticeText,openSettings);h.appendChild(noticePanel);
+  }
+ }
+
  if(branchId&&(can("cash.view")||can("cash.create")||can("reports.view"))){
  const {data:openingBalance,error:openingBalanceError}=await db.from("daily_cash_registers").select("*").eq("branch_id",branchId).order("register_date",{ascending:false}).limit(1).maybeSingle();
  if(openingBalanceError)throw openingBalanceError;
