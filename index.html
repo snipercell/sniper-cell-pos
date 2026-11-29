@@ -391,39 +391,47 @@ async function productPage(h){
  $("pIsPhone").onchange=()=>$("pImeiHint").classList.toggle("hidden",!$("pIsPhone").checked);
  let newImageData=null;
  const imageToDataUrl=file=>new Promise((resolve,reject)=>{
-  if(!file||!file.type.startsWith("image/"))return reject(Error("اختار ملف صورة صالحاً"));
-  if(file.size>12*1024*1024)return reject(Error("حجم الصورة كبير جداً. اختار صورة أقل من 12 ميغابايت."));
-  const objectUrl=URL.createObjectURL(file),img=new Image();
-  const overlay=document.createElement("div");
-  overlay.style.cssText="position:fixed;inset:0;z-index:2147483000;background:rgba(3,8,18,.94);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box";
-  const panel=document.createElement("div");
-  panel.style.cssText="width:min(100%,440px);max-height:96%;overflow:auto;background:#172334;color:#fff;border:1px solid #536174;border-radius:18px;padding:16px;box-sizing:border-box;box-shadow:0 18px 60px #000;text-align:center";
-  const heading=document.createElement("h3");heading.textContent="قص صورة المنتج";heading.style.cssText="margin:0 0 7px;font-size:19px";
-  const hint=document.createElement("p");hint.textContent="حرّك الصورة بإصبعك لتحديد الجزء المطلوب، واستعمل شريط التكبير.";hint.style.cssText="font-size:13px;line-height:1.6;opacity:.85;margin:0 0 12px";
-  const canvas=document.createElement("canvas");canvas.width=320;canvas.height=320;canvas.style.cssText="display:block;width:min(78vw,320px);height:min(78vw,320px);max-height:42vh;margin:0 auto;border-radius:12px;background:#fff;touch-action:none";
-  const zoomWrap=document.createElement("div");zoomWrap.style.cssText="display:flex;align-items:center;gap:10px;margin:15px 0";
-  const zoomLabel=document.createElement("span");zoomLabel.textContent="تكبير";
-  const zoom=document.createElement("input");zoom.type="range";zoom.min="1";zoom.max="3";zoom.step=".01";zoom.value="1";zoom.style.cssText="flex:1;min-width:0";
-  const actions=document.createElement("div");actions.style.cssText="display:flex;gap:9px;margin-top:14px";
-  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="إلغاء";cancel.style.cssText="flex:1;padding:13px;border:0;border-radius:10px;background:#536174;color:white;font:inherit;font-weight:700";
-  const save=document.createElement("button");save.type="button";save.textContent="اعتماد الصورة";save.disabled=true;save.style.cssText="flex:1;padding:13px;border:0;border-radius:10px;background:#16734b;color:white;font:inherit;font-weight:700;opacity:.55";
-  zoomWrap.append(zoomLabel,zoom);actions.append(cancel,save);panel.append(heading,hint,canvas,zoomWrap,actions);overlay.append(panel);
-  document.body.append(overlay);
-  let settled=false,base=1,scale=1,ox=0,oy=0,drag=null,ready=false;
-  const ctx=canvas.getContext("2d");
-  const finish=(ok,value)=>{if(settled)return;settled=true;URL.revokeObjectURL(objectUrl);overlay.remove();ok?resolve(value):reject(value)};
-  const clamp=()=>{const w=img.naturalWidth*scale,h=img.naturalHeight*scale;ox=Math.min(0,Math.max(320-w,ox));oy=Math.min(0,Math.max(320-h,oy));};
-  const draw=()=>{if(!ready)return;scale=base*Number(zoom.value);clamp();ctx.clearRect(0,0,320,320);ctx.fillStyle="#fff";ctx.fillRect(0,0,320,320);ctx.drawImage(img,ox,oy,img.naturalWidth*scale,img.naturalHeight*scale);};
-  img.onload=()=>{if(!img.naturalWidth||!img.naturalHeight)return finish(false,Error("تعذّر قراءة أبعاد الصورة"));base=Math.max(320/img.naturalWidth,320/img.naturalHeight);scale=base;ox=(320-img.naturalWidth*base)/2;oy=(320-img.naturalHeight*base)/2;ready=true;draw();save.disabled=false;save.style.opacity="1";hint.textContent="حرّك الصورة بإصبعك لتحديد الجزء المطلوب، واستعمل شريط التكبير.";};
-  img.onerror=()=>finish(false,Error("تعذّر فتح الصورة. جرّب اختيارها بصيغة JPG أو PNG."));
-  zoom.oninput=draw;
-  canvas.onpointerdown=e=>{if(!ready)return;drag={x:e.clientX,y:e.clientY,ox,oy};try{canvas.setPointerCapture(e.pointerId)}catch(_){}};
-  canvas.onpointermove=e=>{if(!drag)return;const rect=canvas.getBoundingClientRect(),factor=320/Math.max(1,rect.width);ox=drag.ox+(e.clientX-drag.x)*factor;oy=drag.oy+(e.clientY-drag.y)*factor;draw();};
-  const stopDrag=()=>{drag=null;};canvas.onpointerup=stopDrag;canvas.onpointercancel=stopDrag;
-  cancel.onclick=()=>finish(false,Error("تم إلغاء تعديل الصورة"));
-  save.onclick=()=>{if(!ready)return;try{draw();const out=document.createElement("canvas");out.width=900;out.height=900;const c=out.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,900,900);c.drawImage(img,ox*(900/320),oy*(900/320),img.naturalWidth*scale*(900/320),img.naturalHeight*scale*(900/320));const data=out.toDataURL("image/jpeg",.84);if(data.length>650000)throw Error("الصورة الناتجة كبيرة. جرّب صورة أصغر.");finish(true,data);}catch(e){hint.textContent=e.message;}};
-  hint.textContent="جارٍ تجهيز الصورة…";
-  img.src=objectUrl;
+  if(!file||!/^image\\//i.test(file.type||""))return reject(Error("اختار ملف صورة صالحاً"));
+  if(file.size>25*1024*1024)return reject(Error("حجم الصورة أكبر من 25 ميغابايت."));
+  const reader=new FileReader();
+  reader.onerror=()=>reject(Error("تعذّر قراءة الصورة من الجهاز."));
+  reader.onload=()=>{
+   const img=new Image();
+   img.onerror=()=>reject(Error("الجهاز ما قدر يفتح هالصورة. جرّب حفظها بصيغة JPG ثم اختيارها."));
+   img.onload=()=>{
+    try{
+     if(!img.naturalWidth||!img.naturalHeight)throw Error("الصورة غير صالحة.");
+     const overlay=document.createElement("div");
+     overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");
+     overlay.style.cssText="position:fixed!important;inset:0!important;z-index:2147483647!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:auto!important;padding:12px!important;box-sizing:border-box!important;background:rgba(3,8,18,.97)!important;overscroll-behavior:contain!important";
+     const panel=document.createElement("div");
+     panel.style.cssText="position:relative!important;flex:0 0 auto!important;width:min(100%,440px)!important;max-height:calc(100dvh - 24px)!important;overflow:auto!important;background:#172334!important;color:#fff!important;border:1px solid #718096!important;border-radius:18px!important;padding:16px!important;box-sizing:border-box!important;text-align:center!important;box-shadow:0 18px 60px #000!important";
+     const heading=document.createElement("h3");heading.textContent="قص صورة المنتج";heading.style.cssText="margin:0 0 8px!important;font-size:19px!important;color:#fff!important";
+     const hint=document.createElement("p");hint.textContent="اسحب الصورة بإصبعك لتحديد الجزء المطلوب، وكبّر أو صغّر من الشريط.";hint.style.cssText="font-size:13px!important;line-height:1.6!important;color:#fff!important;margin:0 0 12px!important";
+     const canvas=document.createElement("canvas");canvas.width=360;canvas.height=360;canvas.style.cssText="display:block!important;width:min(78vw,360px)!important;height:min(78vw,360px)!important;max-height:42dvh!important;margin:0 auto!important;border-radius:12px!important;background:#fff!important;touch-action:none!important;user-select:none!important";
+     const zoomWrap=document.createElement("div");zoomWrap.style.cssText="display:flex!important;align-items:center!important;gap:10px!important;margin:15px 0!important;color:#fff!important";
+     const zoomLabel=document.createElement("label");zoomLabel.textContent="التكبير";
+     const zoom=document.createElement("input");zoom.type="range";zoom.min="1";zoom.max="3";zoom.step=".01";zoom.value="1";zoom.style.cssText="flex:1!important;min-width:0!important;touch-action:pan-y!important";
+     const actions=document.createElement("div");actions.style.cssText="display:flex!important;gap:9px!important;margin-top:14px!important";
+     const cancel=document.createElement("button");cancel.type="button";cancel.textContent="إلغاء";cancel.style.cssText="flex:1!important;min-height:48px!important;border:0!important;border-radius:10px!important;background:#536174!important;color:white!important;font:inherit!important;font-weight:700!important";
+     const save=document.createElement("button");save.type="button";save.textContent="اعتماد الصورة";save.style.cssText="flex:1!important;min-height:48px!important;border:0!important;border-radius:10px!important;background:#16734b!important;color:white!important;font:inherit!important;font-weight:700!important";
+     zoomWrap.append(zoomLabel,zoom);actions.append(cancel,save);panel.append(heading,hint,canvas,zoomWrap,actions);overlay.append(panel);document.body.appendChild(overlay);
+     let settled=false,base=Math.max(360/img.naturalWidth,360/img.naturalHeight),scale=base,ox=(360-img.naturalWidth*base)/2,oy=(360-img.naturalHeight*base)/2,drag=null;
+     const ctx=canvas.getContext("2d");if(!ctx)throw Error("تعذّر تجهيز أداة قص الصورة.");
+     const finish=(ok,value)=>{if(settled)return;settled=true;overlay.remove();ok?resolve(value):reject(value)};
+     const draw=()=>{scale=base*Number(zoom.value);const w=img.naturalWidth*scale,h=img.naturalHeight*scale;ox=Math.min(0,Math.max(360-w,ox));oy=Math.min(0,Math.max(360-h,oy));ctx.clearRect(0,0,360,360);ctx.fillStyle="#fff";ctx.fillRect(0,0,360,360);ctx.drawImage(img,ox,oy,w,h)};
+     draw();
+     zoom.oninput=draw;
+     canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,ox,oy};try{canvas.setPointerCapture(e.pointerId)}catch(_){}};
+     canvas.onpointermove=e=>{if(!drag)return;const rect=canvas.getBoundingClientRect(),factor=360/Math.max(1,rect.width);ox=drag.ox+(e.clientX-drag.x)*factor;oy=drag.oy+(e.clientY-drag.y)*factor;draw()};
+     const stopDrag=()=>{drag=null};canvas.onpointerup=stopDrag;canvas.onpointercancel=stopDrag;canvas.onlostpointercapture=stopDrag;
+     cancel.onclick=()=>finish(false,Error("تم إلغاء تعديل الصورة"));
+     save.onclick=()=>{try{draw();const out=document.createElement("canvas");out.width=900;out.height=900;const c=out.getContext("2d");if(!c)throw Error("تعذّر حفظ القصّة");c.fillStyle="#fff";c.fillRect(0,0,900,900);c.drawImage(img,ox*(900/360),oy*(900/360),img.naturalWidth*scale*(900/360),img.naturalHeight*scale*(900/360));const data=out.toDataURL("image/jpeg",.82);if(data.length>650000)throw Error("الصورة الناتجة كبيرة؛ جرّب تصغيرها.");finish(true,data)}catch(e){hint.textContent=e.message}};
+    }catch(e){reject(e)}
+   };
+   img.src=String(reader.result||"");
+  };
+  reader.readAsDataURL(file);
  });
 
  $("pImage").onchange=async()=>{
