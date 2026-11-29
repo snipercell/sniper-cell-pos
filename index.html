@@ -1057,6 +1057,23 @@ async function auditPage(h){
  const draw=()=>{const q=$("auditSearch").value.trim().toLowerCase(),act=$("auditAction").value,from=$("auditFrom").value,to=$("auditTo").value;const filtered=(rows||[]).filter(x=>{const who=actors[x.actor_user_id]||"عملية نظام",day=String(x.created_at||"").slice(0,10),target=tableLabels[x.target_type]||x.target_type,action=actions[x.action]||x.action;return (!q||(who+" "+target+" "+action+" "+(x.target_id||"")).toLowerCase().includes(q))&&(!act||x.action===act)&&(!from||day>=from)&&(!to||day<=to);});$("auditCount").textContent="عدد السجلات: "+filtered.length+" من آخر "+(rows||[]).length;$("auditRows").innerHTML=filtered.length?filtered.map(x=>{const who=actors[x.actor_user_id]||"النظام / عملية داخلية",d=x.details||{};currentTarget=x.target_type;return '<div class="panel"><div class="sectionhead"><b>'+esc(actions[x.action]||"عملية نظام")+' — '+esc(tableLabels[x.target_type]||x.target_type)+'</b><span class="tag">'+esc(new Date(x.created_at).toLocaleString("ar-LB"))+'</span></div><div class="muted">المستخدم: '+esc(who)+' · القسم: '+esc(tableLabels[x.target_type]||x.target_type)+'</div><div style="margin:12px 0;padding:12px;border-radius:10px;background:var(--surface-2,rgba(127,127,127,.10))"><b>ملخّص التغيير</b><p style="margin:6px 0 0">'+esc(summary(d.before,d.after))+'</p></div><details><summary>تفاصيل إضافية قبل وبعد التغيير (للمراجعة التقنية)</summary><div class="formgrid" style="margin-top:12px"><div><label>قبل التعديل</label>'+snapshot(d.before)+'</div><div><label>بعد التعديل</label>'+snapshot(d.after)+'</div></div></details></div>';}).join(""):'<div class="panel notice">ما في سجلات مطابقة للبحث.</div>';};
  ["auditSearch","auditAction","auditFrom","auditTo"].forEach(id=>$(id).addEventListener(id==="auditSearch"?"input":"change",draw));$("auditRefresh").onclick=()=>renderPage("audit");draw();
 }
+
+function printPOSDocument(type,format,head,items,payments=[]){
+ const win=window.open("","_blank","width=900,height=700");
+ if(!win){alert("اسمح بفتح النوافذ المنبثقة حتى تقدر تطبع الفاتورة.");return}
+ const escPrint=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const sale=type==="sale",receipt=format==="receipt";
+ const title=sale?"فاتورة مبيعات":"فاتورة مشتريات";
+ const rows=(items||[]).map(x=>'<tr><td>'+escPrint(x.product?.name||x.description||"—")+'</td><td>'+escPrint(x.quantity||0)+'</td><td>'+escPrint("$"+Number(sale?x.unit_price_usd:x.unit_cost_usd||0).toFixed(2))+'</td><td>'+escPrint("$"+Number(x.line_total_usd||0).toFixed(2))+'</td></tr>').join("");
+ const date=new Date(head.created_at).toLocaleString("ar-LB");
+ const customer=sale?(head.customer_name||"—"):(head.supplier?.name||"—");
+ const pay=(payments||[]).map(x=>escPrint(x.currency+" "+Number(x.amount||0).toLocaleString("en-US"))).join(" | ")||"—";
+ const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+title+'</title><style>'+
+ ' @page{size:'+(receipt?'58mm auto':'A4')+';margin:'+(receipt?'3mm':'12mm')+'}*{box-sizing:border-box}body{font-family:Arial,Tahoma,sans-serif;color:#111;margin:0;font-size:'+(receipt?'10px':'13px')+'}h1{text-align:center;font-size:'+(receipt?'16px':'22px')+';margin:0 0 8px}.meta{line-height:1.8;margin-bottom:10px}.total{font-weight:bold;font-size:'+(receipt?'13px':'17px')+';margin-top:10px;border-top:1px dashed #555;padding-top:8px}table{width:100%;border-collapse:collapse;font-size:inherit}th,td{border-bottom:1px solid #bbb;padding:'+(receipt?'4px 2px':'8px 5px')+';text-align:right;vertical-align:top}th{background:#eee}.foot{text-align:center;margin-top:14px;font-size:10px}@media print{button{display:none}}'+
+ '</style></head><body><h1>'+title+'</h1><div class="meta">رقم الفاتورة: '+escPrint(head.invoice_no||head.id)+'<br>التاريخ: '+escPrint(date)+'<br>'+(sale?"العميل: ":"المورد: ")+escPrint(customer)+'</div><table><thead><tr><th>الصنف</th><th>كمية</th><th>سعر</th><th>الإجمالي</th></tr></thead><tbody>'+rows+'</tbody></table><div class="total">الإجمالي: $'+Number(head.total_usd||0).toFixed(2)+(sale?' | '+Number(head.total_lbp||0).toLocaleString("en-US")+' ل.ل':'')+'</div>'+(sale?'<div class="meta">الدفعات: '+pay+'</div>':'')+'<div class="foot">شكراً لزيارتكم</div></body></html>';
+ win.onload=()=>setTimeout(()=>win.print(),350);
+ win.document.open();win.document.write(html);win.document.close();
+}
 async function reportsPage(h){
  if(!can("reports.view"))throw Error("لا تملك صلاحية التقارير");
  if(!branchId)throw Error("اختار فرعاً أولاً");
@@ -1181,6 +1198,12 @@ async function reportsPage(h){
     const table=document.createElement("table");table.innerHTML="<thead><tr><th>الصنف</th><th>الباركود</th><th>الكمية</th><th>"+(type==="sale"?"سعر البيع":"كلفة الوحدة")+"</th><th>الإجمالي</th>"+(type==="sale"?"<th>IMEI / Serial</th>":"<th>المواصفات</th><th>الحالة</th><th>شو مصلّح فيه</th>")+"</tr></thead><tbody></tbody>";const tbody=table.querySelector("tbody");
     items.forEach(x=>{const tr=document.createElement("tr");const vals=[x.product?.name||x.description||"—",x.product?.barcode||"—",String(x.quantity||0),"$"+Number(type==="sale"?x.unit_price_usd:(x.unit_cost_usd||0)).toFixed(2),"$"+Number(x.line_total_usd||0).toFixed(2)];if(type==="sale")vals.push(x.serial_number||"—");else vals.push(x.specifications||"—",x.condition_status==="used"?"مستعمل":"جديد",x.repair_notes||"—");vals.forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});tbody.appendChild(tr)});
     const tableWrap=document.createElement("div");tableWrap.className="tablewrap";tableWrap.appendChild(table);box.appendChild(tableWrap);
+    const printActions=document.createElement("div");printActions.className="actions";
+    const a4=document.createElement("button");a4.type="button";a4.className="btn";a4.textContent="طباعة A4 / PDF";
+    a4.onclick=()=>printPOSDocument(type,"a4",head,items,payments);
+    const receipt=document.createElement("button");receipt.type="button";receipt.className="btn ghost";receipt.textContent="طباعة Receipt 58mm";
+    receipt.onclick=()=>printPOSDocument(type,"receipt",head,items,payments);
+    printActions.append(a4,receipt);box.appendChild(printActions);
    }catch(err){box.textContent=err.message||"تعذّر تحميل الفاتورة";}
   };
   const openReportReturn=async(id)=>{
