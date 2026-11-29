@@ -351,6 +351,35 @@ async function editUser(id,permissionMode){const u=users.find(x=>x.id===id);cons
  }else{box.innerHTML='<hr><h3>فروع '+esc(u.full_name)+'</h3><div class="formgrid">'+branches.map(b=>'<label><input type="checkbox" class="branchCheck" value="'+b.id+'" style="width:auto" '+(assignedSet.has(b.id)?'checked':'')+'> '+esc(b.name)+'</label>').join("")+'</div><label>الدور الوصفي</label><select id="rolePick"><option value="employee">موظف</option><option value="manager" '+(u.role==="manager"?'selected':'')+'>مدير</option></select><button class="btn" id="saveBranches">حفظ التعيينات</button><div id="editMsg" class="msg"></div>';
  $("saveBranches").onclick=async()=>{try{const ids=[...box.querySelectorAll(".branchCheck:checked")].map(c=>c.value);const {error:de}=await db.from("user_branches").delete().eq("user_id",id);if(de)throw de;if(ids.length){const {error:ie}=await db.from("user_branches").insert(ids.map(branch_id=>({user_id:id,branch_id,assigned_by:user.id})));if(ie)throw ie}const {error:ue}=await db.from("profiles").update({role:$("rolePick").value}).eq("id",id);if(ue)throw ue;msg("editMsg","تم حفظ الفروع والدور",true)}catch(e){msg("editMsg",e.message)}};
  }}
+async function cropImageFile(file,aspect=1){
+ if(!file)throw Error("اختار صورة أولاً");
+ if(file.size>25*1024*1024)throw Error("حجم الصورة أكبر من 25 ميغابايت.");
+ const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onerror=()=>reject(Error("تعذّرت قراءة الصورة من الجهاز."));r.onload=()=>resolve(String(r.result||""));r.readAsDataURL(file)});
+ const img=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error("تعذّر فتح الصورة. جرّب JPG أو PNG."));im.src=data});
+ const W=360,H=Math.round(W/aspect),overlay=document.createElement("div");
+ overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");
+ overlay.style.cssText="position:fixed!important;inset:0!important;z-index:2147483647!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:auto!important;padding:12px!important;box-sizing:border-box!important;background:rgba(3,8,18,.97)!important";
+ const panel=document.createElement("div");panel.style.cssText="width:min(100%,440px)!important;max-height:calc(100dvh - 24px)!important;overflow:auto!important;background:#172334!important;color:#fff!important;border:1px solid #718096!important;border-radius:18px!important;padding:16px!important;box-sizing:border-box!important;text-align:center!important";
+ const title=document.createElement("h3");title.textContent=aspect===1?"قص صورة الصنف":"قص صورة فاتورة المورد";title.style.cssText="margin:0 0 8px!important;color:#fff!important";
+ const hint=document.createElement("p");hint.textContent="حرّك الصورة بإصبعك، واستعمل شريط التكبير، ثم اضغط اعتماد الصورة.";hint.style.cssText="font-size:13px!important;line-height:1.6!important;color:#fff!important";
+ const canvas=document.createElement("canvas");canvas.width=W;canvas.height=H;canvas.style.cssText="display:block!important;width:min(78vw,360px)!important;height:auto!important;max-height:48dvh!important;object-fit:contain!important;margin:10px auto!important;background:#fff!important;border-radius:10px!important;touch-action:none!important";
+ const zoom=document.createElement("input");zoom.type="range";zoom.min="1";zoom.max="3";zoom.step=".01";zoom.value="1";zoom.style.cssText="width:100%!important;margin:10px 0!important";
+ const row=document.createElement("div");row.style.cssText="display:flex!important;gap:9px!important;margin-top:12px!important";
+ const btn=(label,bg)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.style.cssText="flex:1!important;min-height:48px!important;border:0!important;border-radius:10px!important;background:"+bg+"!important;color:white!important;font:inherit!important;font-weight:700!important";return b};
+ const cancel=btn("إلغاء","#536174"),save=btn("اعتماد الصورة","#16734b");row.append(cancel,save);panel.append(title,hint,canvas,zoom,row);overlay.append(panel);document.body.append(overlay);
+ return await new Promise((resolve,reject)=>{
+  let done=false,base=Math.max(W/img.naturalWidth,H/img.naturalHeight),scale=base,ox=(W-img.naturalWidth*base)/2,oy=(H-img.naturalHeight*base)/2,drag=null;const ctx=canvas.getContext("2d");
+  const finish=(ok,v)=>{if(done)return;done=true;overlay.remove();ok?resolve(v):reject(v)};
+  const draw=()=>{scale=base*Number(zoom.value);const w=img.naturalWidth*scale,h=img.naturalHeight*scale;ox=Math.min(0,Math.max(W-w,ox));oy=Math.min(0,Math.max(H-h,oy));ctx.clearRect(0,0,W,H);ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);ctx.drawImage(img,ox,oy,w,h)};
+  draw();zoom.oninput=draw;
+  canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,ox,oy};try{canvas.setPointerCapture(e.pointerId)}catch(_){}};
+  canvas.onpointermove=e=>{if(!drag)return;const rect=canvas.getBoundingClientRect(),factor=W/Math.max(1,rect.width);ox=drag.ox+(e.clientX-drag.x)*factor;oy=drag.oy+(e.clientY-drag.y)*factor;draw()};
+  const stop=()=>drag=null;canvas.onpointerup=stop;canvas.onpointercancel=stop;canvas.onlostpointercapture=stop;
+  cancel.onclick=()=>finish(false,Error("تم إلغاء تعديل الصورة"));
+  save.onclick=()=>{try{draw();const out=document.createElement("canvas");out.width=900;out.height=Math.round(900/aspect);const c=out.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,out.width,out.height);c.drawImage(img,ox*(900/W),oy*(900/W),img.naturalWidth*scale*(900/W),img.naturalHeight*scale*(900/W));const result=out.toDataURL("image/jpeg",.8);if(result.length>1200000)throw Error("الصورة الناتجة كبيرة؛ جرّب صورة أصغر.");finish(true,result)}catch(e){hint.textContent=e.message}};
+ });
+}
+
 async function productPage(h){
  if(!can("products.view")&&!can("products.manage"))throw Error("لا تملك صلاحية عرض المنتجات");
  if(!branchId)throw Error("أنشئ فرعاً أولاً");
@@ -390,49 +419,7 @@ async function productPage(h){
  h.querySelectorAll(".panel").forEach(panel=>{const heading=panel.querySelector("h2");if(!heading)return;const key=(heading.textContent||"").trim();if(!["مخزون الفرع","تقرير الجردة","الأجهزة والأرقام التسلسلية"].includes(key))return;const header=heading.closest(".sectionhead")||heading.parentElement;const toggle=document.createElement("button");toggle.type="button";toggle.className="btn ghost";toggle.style.marginInlineStart="auto";toggle.textContent="عرض التفاصيل ＋";toggle.setAttribute("aria-expanded","false");header.style.display="flex";header.style.alignItems="center";header.style.gap="10px";header.appendChild(toggle);const content=[...panel.children].filter(node=>node!==header);content.forEach(node=>node.classList.add("hidden"));toggle.onclick=()=>{const opening=toggle.getAttribute("aria-expanded")!=="true";content.forEach(node=>node.classList.toggle("hidden",!opening));toggle.setAttribute("aria-expanded",String(opening));toggle.textContent=opening?"إخفاء التفاصيل −":"عرض التفاصيل ＋";};});
  $("pIsPhone").onchange=()=>$("pImeiHint").classList.toggle("hidden",!$("pIsPhone").checked);
  let newImageData=null;
- const imageToDataUrl=file=>new Promise((resolve,reject)=>{
-  if(!file||!/^image\\//i.test(file.type||""))return reject(Error("اختار ملف صورة صالحاً"));
-  if(file.size>25*1024*1024)return reject(Error("حجم الصورة أكبر من 25 ميغابايت."));
-  const reader=new FileReader();
-  reader.onerror=()=>reject(Error("تعذّر قراءة الصورة من الجهاز."));
-  reader.onload=()=>{
-   const img=new Image();
-   img.onerror=()=>reject(Error("الجهاز ما قدر يفتح هالصورة. جرّب حفظها بصيغة JPG ثم اختيارها."));
-   img.onload=()=>{
-    try{
-     if(!img.naturalWidth||!img.naturalHeight)throw Error("الصورة غير صالحة.");
-     const overlay=document.createElement("div");
-     overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");
-     overlay.style.cssText="position:fixed!important;inset:0!important;z-index:2147483647!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:auto!important;padding:12px!important;box-sizing:border-box!important;background:rgba(3,8,18,.97)!important;overscroll-behavior:contain!important";
-     const panel=document.createElement("div");
-     panel.style.cssText="position:relative!important;flex:0 0 auto!important;width:min(100%,440px)!important;max-height:calc(100dvh - 24px)!important;overflow:auto!important;background:#172334!important;color:#fff!important;border:1px solid #718096!important;border-radius:18px!important;padding:16px!important;box-sizing:border-box!important;text-align:center!important;box-shadow:0 18px 60px #000!important";
-     const heading=document.createElement("h3");heading.textContent="قص صورة المنتج";heading.style.cssText="margin:0 0 8px!important;font-size:19px!important;color:#fff!important";
-     const hint=document.createElement("p");hint.textContent="اسحب الصورة بإصبعك لتحديد الجزء المطلوب، وكبّر أو صغّر من الشريط.";hint.style.cssText="font-size:13px!important;line-height:1.6!important;color:#fff!important;margin:0 0 12px!important";
-     const canvas=document.createElement("canvas");canvas.width=360;canvas.height=360;canvas.style.cssText="display:block!important;width:min(78vw,360px)!important;height:min(78vw,360px)!important;max-height:42dvh!important;margin:0 auto!important;border-radius:12px!important;background:#fff!important;touch-action:none!important;user-select:none!important";
-     const zoomWrap=document.createElement("div");zoomWrap.style.cssText="display:flex!important;align-items:center!important;gap:10px!important;margin:15px 0!important;color:#fff!important";
-     const zoomLabel=document.createElement("label");zoomLabel.textContent="التكبير";
-     const zoom=document.createElement("input");zoom.type="range";zoom.min="1";zoom.max="3";zoom.step=".01";zoom.value="1";zoom.style.cssText="flex:1!important;min-width:0!important;touch-action:pan-y!important";
-     const actions=document.createElement("div");actions.style.cssText="display:flex!important;gap:9px!important;margin-top:14px!important";
-     const cancel=document.createElement("button");cancel.type="button";cancel.textContent="إلغاء";cancel.style.cssText="flex:1!important;min-height:48px!important;border:0!important;border-radius:10px!important;background:#536174!important;color:white!important;font:inherit!important;font-weight:700!important";
-     const save=document.createElement("button");save.type="button";save.textContent="اعتماد الصورة";save.style.cssText="flex:1!important;min-height:48px!important;border:0!important;border-radius:10px!important;background:#16734b!important;color:white!important;font:inherit!important;font-weight:700!important";
-     zoomWrap.append(zoomLabel,zoom);actions.append(cancel,save);panel.append(heading,hint,canvas,zoomWrap,actions);overlay.append(panel);document.body.appendChild(overlay);
-     let settled=false,base=Math.max(360/img.naturalWidth,360/img.naturalHeight),scale=base,ox=(360-img.naturalWidth*base)/2,oy=(360-img.naturalHeight*base)/2,drag=null;
-     const ctx=canvas.getContext("2d");if(!ctx)throw Error("تعذّر تجهيز أداة قص الصورة.");
-     const finish=(ok,value)=>{if(settled)return;settled=true;overlay.remove();ok?resolve(value):reject(value)};
-     const draw=()=>{scale=base*Number(zoom.value);const w=img.naturalWidth*scale,h=img.naturalHeight*scale;ox=Math.min(0,Math.max(360-w,ox));oy=Math.min(0,Math.max(360-h,oy));ctx.clearRect(0,0,360,360);ctx.fillStyle="#fff";ctx.fillRect(0,0,360,360);ctx.drawImage(img,ox,oy,w,h)};
-     draw();
-     zoom.oninput=draw;
-     canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,ox,oy};try{canvas.setPointerCapture(e.pointerId)}catch(_){}};
-     canvas.onpointermove=e=>{if(!drag)return;const rect=canvas.getBoundingClientRect(),factor=360/Math.max(1,rect.width);ox=drag.ox+(e.clientX-drag.x)*factor;oy=drag.oy+(e.clientY-drag.y)*factor;draw()};
-     const stopDrag=()=>{drag=null};canvas.onpointerup=stopDrag;canvas.onpointercancel=stopDrag;canvas.onlostpointercapture=stopDrag;
-     cancel.onclick=()=>finish(false,Error("تم إلغاء تعديل الصورة"));
-     save.onclick=()=>{try{draw();const out=document.createElement("canvas");out.width=900;out.height=900;const c=out.getContext("2d");if(!c)throw Error("تعذّر حفظ القصّة");c.fillStyle="#fff";c.fillRect(0,0,900,900);c.drawImage(img,ox*(900/360),oy*(900/360),img.naturalWidth*scale*(900/360),img.naturalHeight*scale*(900/360));const data=out.toDataURL("image/jpeg",.82);if(data.length>650000)throw Error("الصورة الناتجة كبيرة؛ جرّب تصغيرها.");finish(true,data)}catch(e){hint.textContent=e.message}};
-    }catch(e){reject(e)}
-   };
-   img.src=String(reader.result||"");
-  };
-  reader.readAsDataURL(file);
- });
+ const imageToDataUrl=(file)=>cropImageFile(file,1);
 
  $("pImage").onchange=async()=>{
   const file=$("pImage").files?.[0];if(!file)return;
@@ -878,7 +865,7 @@ async function purchasesPage(h){
  if(!$("buyAdd"))return;
  $("toggleBuyNewProduct").onclick=()=>{$("buyNewProduct").classList.toggle("hidden");};
  let buyInvoicePhotoData=null;
- $("buyInvoicePhoto").onchange=async()=>{const file=$("buyInvoicePhoto").files?.[0];if(!file)return;try{const img=new Image(),url=URL.createObjectURL(file);await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url});const scale=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);buyInvoicePhotoData=canvas.toDataURL("image/jpeg",.76);$("buyInvoicePhotoPreview").src=buyInvoicePhotoData;$("buyInvoicePhotoPreview").classList.remove("hidden");msg("buyMsg","تم تجهيز صورة الفاتورة للحفظ.",true)}catch(e){buyInvoicePhotoData=null;msg("buyMsg","تعذّر تجهيز صورة الفاتورة: "+e.message)}};
+ $("buyInvoicePhoto").onchange=async()=>{const file=$("buyInvoicePhoto").files?.[0];if(!file)return;try{buyInvoicePhotoData=await cropImageFile(file,.75);$("buyInvoicePhotoPreview").src=buyInvoicePhotoData;$("buyInvoicePhotoPreview").classList.remove("hidden");msg("buyMsg","تم تجهيز صورة الفاتورة بعد القصّ. رح تنحفظ مع الفاتورة عند الضغط على حفظ.",true)}catch(e){buyInvoicePhotoData=null;$("buyInvoicePhoto").value="";msg("buyMsg",e.message)}};
  let buyPhotoData=null,buyPhotoFile=null;
  $("buyNewPhoto").onchange=()=>{const file=$("buyNewPhoto").files?.[0];if(!file)return;buyPhotoFile=file;const img=$("buyNewPhotoPreview");img.src=URL.createObjectURL(file);img.classList.remove("hidden");buyPhotoData=null;msg("buyPhotoMsg","تم اختيار الصورة. اضغط قراءة الاسم.",true)};
  const compressBuyPhoto=async file=>{const img=new Image(),url=URL.createObjectURL(file);try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url});const scale=Math.min(1,480/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);return canvas.toDataURL("image/jpeg",.62)}finally{URL.revokeObjectURL(url)}};
