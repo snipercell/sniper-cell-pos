@@ -393,7 +393,7 @@ async function productPage(h){
  let html='<div class="panel"><div class="sectionhead"><h2>إضافة صنف</h2><span class="tag">المخزون للفرع الحالي</span></div><div class="formgrid">'+
  '<div><label>اسم المنتج</label><input id="pName"></div>'+
  '<div><label>الباركود</label><div class="actions"><input id="pBarcode" autocomplete="off" placeholder="امسح أو أدخل الباركود"><button class="btn ghost" id="scanProductBarcode" type="button">📷 مسح</button></div></div>'+
- '<div class="field full"><label>صورة المنتج</label><input id="pImage" type="file" accept="image/*" style="display:block;width:100%;min-height:44px"><div id="pImagePreview" style="margin-top:9px"></div><small class="muted">اختار صورة من الجهاز أو صوّر المنتج مباشرةً، وبعدها فيك تقصّها وتضبط الإطار قبل الحفظ.</small></div>'+
+ '<div class="field full"><label>صورة المنتج</label><input id="pImage" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"><button class="btn ghost" id="chooseProductImage" type="button">📷 اختيار صورة المنتج</button><div id="pImagePreview" style="margin-top:9px"></div><small class="muted">اضغط اختيار صورة المنتج، وبعد اختيارها بتفتح نافذة القصّ قبل الحفظ.</small></div>'+
  '<div><label>سعر الشراء $</label><input id="pBuy" type="number" min="0" step=".01" placeholder="اكتب سعر الشراء"></div>'+
  '<div><label>سعر البيع $</label><input id="pSell" type="number" min="0" step=".01" placeholder="اكتب سعر البيع"></div>'+
  '<div class="field full"><label style="display:flex;align-items:center;gap:10px"><input id="pIsPhone" type="checkbox" style="width:20px;height:20px"> هيدا تلفون أو جهاز إلو IMEI</label><div id="pImeiHint" class="notice hidden">رح يتفعّل تتبّع IMEI لهالصنف. بتدخل رقم IMEI لكل جهاز عند تسجيل فاتورة المشتريات، رقم بكل سطر.</div></div>'+
@@ -421,19 +421,25 @@ async function productPage(h){
  let newImageData=null;
  const imageToDataUrl=(file)=>cropImageFile(file,1);
 
- const productImageInput=$("pImage");
+ const productImageInput=h.querySelector("#pImage");
+ const chooseProductImage=h.querySelector("#chooseProductImage");
+ let productImageBusy=false,lastProductFileKey="";
+ chooseProductImage.onclick=()=>{msg("pMsg","اختار صورة من مكتبة الصور أو الكاميرا.");productImageInput.click()};
  const handleNewProductImage=async()=>{
-  const file=productImageInput.files&&productImageInput.files[0];if(!file)return;
-  productImageInput.disabled=true;msg("pMsg","عم جهّز صورة المنتج لفتح القصّ…");
+  const file=productImageInput.files&&productImageInput.files[0];if(!file||productImageBusy)return;
+  const fileKey=[file.name,file.size,file.lastModified].join("|");if(fileKey===lastProductFileKey)return;
+  lastProductFileKey=fileKey;productImageBusy=true;productImageInput.disabled=true;chooseProductImage.disabled=true;
+  msg("pMsg","تم اختيار الصورة، عم جهّز نافذة القصّ…");
   try{
    newImageData=await cropImageFile(file,1);
-   $("pImagePreview").innerHTML=imageMarkup(newImageData,"معاينة صورة المنتج");
+   h.querySelector("#pImagePreview").innerHTML=imageMarkup(newImageData,"معاينة صورة المنتج");
    msg("pMsg","تم تجهيز الصورة. اضغط حفظ المنتج لحفظها.",true);
   }catch(e){
-   newImageData=null;productImageInput.value="";
+   newImageData=null;productImageInput.value="";lastProductFileKey="";
    msg("pMsg",e&&e.message?e.message:"تعذّر فتح نافذة قصّ الصورة.");
-  }finally{productImageInput.disabled=false}
+  }finally{productImageBusy=false;productImageInput.disabled=false;chooseProductImage.disabled=false}
  };
+ productImageInput.addEventListener("input",handleNewProductImage);
  productImageInput.addEventListener("change",handleNewProductImage);
  $("scanProductBarcode").onclick=()=>scanBarcode(code=>{$("pBarcode").value=code;$("pBarcode").focus();msg("pMsg","تمت قراءة الرمز: "+code,true)},"pMsg");
  h.querySelectorAll("[data-scan-product]").forEach(b=>b.onclick=()=>scanBarcode(code=>{const input=h.querySelector('[data-product-barcode="'+b.dataset.scanProduct+'"]');if(input)input.value=code;},"pMsg"));
