@@ -323,17 +323,17 @@ async function productPage(h){
  '<div><label>اسم المنتج</label><input id="pName"></div>'+
  '<div><label>الباركود</label><div class="actions"><input id="pBarcode" autocomplete="off" placeholder="امسح أو أدخل الباركود"><button class="btn ghost" id="scanProductBarcode" type="button">📷 مسح</button></div></div>'+
  '<div class="field full"><label>صورة المنتج</label><input id="pImage" type="file" accept="image/*" capture="environment"><div id="pImagePreview" style="margin-top:9px"></div><small class="muted">اختار صورة من الجهاز أو صوّر المنتج مباشرةً.</small></div>'+
- '<div><label>سعر الشراء $</label><input id="pBuy" type="number" min="0" step=".01" value="0"></div>'+
- '<div><label>سعر البيع $</label><input id="pSell" type="number" min="0" step=".01" value="0"></div>'+
+ '<div><label>سعر الشراء $</label><input id="pBuy" type="number" min="0" step=".01" placeholder="اكتب سعر الشراء"></div>'+
+ '<div><label>سعر البيع $</label><input id="pSell" type="number" min="0" step=".01" placeholder="اكتب سعر البيع"></div>'+
  '<div class="field full"><label style="display:flex;align-items:center;gap:10px"><input id="pIsPhone" type="checkbox" style="width:20px;height:20px"> هيدا تلفون أو جهاز إلو IMEI</label><div id="pImeiHint" class="notice hidden">رح يتفعّل تتبّع IMEI لهالصنف. بتدخل رقم IMEI لكل جهاز عند تسجيل فاتورة المشتريات، رقم بكل سطر.</div></div>'+
- '<div><label>الكمية الافتتاحية</label><input id="pQty" type="number" min="0" step=".01" value="0"></div></div>'+
+ '<div><label>الكمية الافتتاحية</label><input id="pQty" type="number" min="0" step=".01" placeholder="اكتب الكمية الافتتاحية"></div></div>'+
  '<button class="btn" id="saveProduct">حفظ المنتج</button><div id="pMsg" class="msg"></div></div>'+
  '<div class="panel"><h2>مخزون الفرع</h2><div class="tablewrap"><table><thead><tr><th>الصورة</th><th>المنتج</th><th>الباركود</th><th>الكمية</th><th>شراء $</th><th>بيع $</th><th>تعديل الصورة</th><th></th></tr></thead><tbody>'+
  products.map(p=>'<tr><td>'+imageMarkup(p.image_url,p.name)+'</td><td>'+(can("products.manage")?'<input aria-label="اسم المنتج" value="'+esc(p.name)+'" data-product-name="'+p.id+'" style="min-width:130px">':esc(p.name))+'</td>'+
  '<td>'+(can("products.manage")?'<div class="actions"><input aria-label="باركود المنتج" value="'+esc(p.barcode||"")+'" data-product-barcode="'+p.id+'" style="min-width:110px"><button class="btn ghost" type="button" data-scan-product="'+p.id+'">📷</button></div>':esc(p.barcode||"—"))+'</td>'+
  '<td>'+p.quantity+(profile?.role==="manager"&&p.tracking_type==="quantity"?' <input aria-label="تعديل كمية '+esc(p.name)+'" type="number" min="0" step="0.01" value="'+p.quantity+'" style="width:90px" data-stock-input="'+p.id+'"><button class="btn ghost" type="button" data-stock-save="'+p.id+'">حفظ</button>':'')+'</td>'+
- '<td>'+(can("products.manage")?'<input aria-label="سعر الشراء" type="number" min="0" step=".01" value="'+Number(p.purchase_price_usd||0)+'" data-product-buy="'+p.id+'" style="width:90px">':p.purchase_price_usd)+'</td>'+
- '<td>'+(can("products.manage")?'<input aria-label="سعر البيع" type="number" min="0" step=".01" value="'+Number(p.sell_price_usd||0)+'" data-product-sell="'+p.id+'" style="width:90px">':p.sell_price_usd)+'</td>'+
+ '<td>'+(can("products.manage")?'<input aria-label="سعر الشراء" type="number" min="0" step=".01" value="'+(Number(p.purchase_price_usd||0)>0?Number(p.purchase_price_usd):"")+'" data-product-buy="'+p.id+'" style="width:90px">':p.purchase_price_usd)+'</td>'+
+ '<td>'+(can("products.manage")?'<input aria-label="سعر البيع" type="number" min="0" step=".01" value="'+(Number(p.sell_price_usd||0)>0?Number(p.sell_price_usd):"")+'" data-product-sell="'+p.id+'" style="width:90px">':p.sell_price_usd)+'</td>'+
  '<td>'+(can("products.manage")?'<input type="file" accept="image/*" capture="environment" data-product-image="'+p.id+'" style="max-width:150px">':'—')+'</td>'+
  '<td>'+(can("products.manage")?'<button class="btn" type="button" data-product-save="'+p.id+'">حفظ بيانات</button>':'')+'</td></tr>').join("")+
  '</tbody></table></div></div><div class="panel"><div class="sectionhead"><h2>تقرير الجردة</h2><span class="tag">حسب المخزون الفعلي</span></div><p class="muted">الأجهزة تُحسب من أرقام IMEI المتوفرة، وباقي الأصناف من كمية المخزون. المبيع والمرتجع والتالف ظاهرين بشكل منفصل.</p><div class="tablewrap"><table><thead><tr><th>الصنف</th><th>نوع الجرد</th><th>المتوفر</th><th>IMEI مسجّلة</th><th>مباع</th><th>مرتجع</th><th>تالف</th></tr></thead><tbody>'+
@@ -342,6 +342,10 @@ async function productPage(h){
  (units||[]).map(u=>'<tr><td>'+esc(u.product?.name||"")+'</td><td>'+esc(u.identifier_type)+'</td><td>'+esc(u.identifier)+'</td><td>'+(u.status==="available"?"متوفر":u.status==="sold"?"مباع":u.status==="returned"?"مرتجع":"تالف")+'</td></tr>').join("")+
  '</tbody></table></div></div>';
  h.innerHTML=html;
+ // Keep optional numeric fields visually empty when no value has been entered.
+ h.querySelectorAll("#pBuy,#pSell,#pQty,[data-product-buy],[data-product-sell]").forEach(input=>{if(input.value==="0")input.value="";});
+ // Collapse the three inventory detail panels by default; users can expand each one on demand.
+ h.querySelectorAll(".panel").forEach(panel=>{const heading=panel.querySelector("h2");if(!heading)return;const key=(heading.textContent||"").trim();if(!["مخزون الفرع","تقرير الجردة","الأجهزة والأرقام التسلسلية"].includes(key))return;const header=heading.closest(".sectionhead")||heading.parentElement;const toggle=document.createElement("button");toggle.type="button";toggle.className="btn ghost";toggle.style.marginInlineStart="auto";toggle.textContent="عرض التفاصيل ＋";toggle.setAttribute("aria-expanded","false");header.style.display="flex";header.style.alignItems="center";header.style.gap="10px";header.appendChild(toggle);const content=[...panel.children].filter(node=>node!==header);content.forEach(node=>node.classList.add("hidden"));toggle.onclick=()=>{const opening=toggle.getAttribute("aria-expanded")!=="true";content.forEach(node=>node.classList.toggle("hidden",!opening));toggle.setAttribute("aria-expanded",String(opening));toggle.textContent=opening?"إخفاء التفاصيل −":"عرض التفاصيل ＋";};});
  $("pIsPhone").onchange=()=>$("pImeiHint").classList.toggle("hidden",!$("pIsPhone").checked);
  let newImageData=null;
  const imageToDataUrl=file=>new Promise((resolve,reject)=>{
