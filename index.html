@@ -128,12 +128,6 @@ html[data-theme="light"] .login-card:before{border-color:rgba(48,119,191,.14);bo
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;scroll-behavior:auto!important}}
 .btn.add-to-invoice{min-height:54px;min-width:190px;padding:15px 26px;font-size:17px;font-weight:850;letter-spacing:.1px;border:1px solid rgba(141,194,255,.55);background:linear-gradient(135deg,#277edc,#1755a6);box-shadow:0 8px 22px rgba(39,126,220,.34),inset 0 1px 0 rgba(255,255,255,.2);border-radius:13px;transition:transform .15s,box-shadow .15s}.btn.add-to-invoice:hover{transform:translateY(-2px);box-shadow:0 11px 26px rgba(39,126,220,.42)}.btn.add-to-invoice:active{transform:translateY(1px) scale(.99)}@media(max-width:520px){.btn.add-to-invoice{width:100%;min-height:58px;font-size:18px}}
 
-/* High-contrast styling for items added to a purchase invoice */
-#buyCart .notice{background:linear-gradient(135deg,#174f91 0%,#123b70 100%)!important;border:1px solid #4c9df0!important;border-right:5px solid #78bdff!important;border-radius:13px!important;color:#fff!important;padding:14px 16px!important;box-shadow:0 6px 18px rgba(12,65,125,.28),inset 0 1px 0 rgba(255,255,255,.12)!important;font-weight:650}
-#buyCart .notice span{color:#fff!important;line-height:1.7}
-#buyCart .notice .btn.red{flex-shrink:0}
-html[data-theme="light"] #buyCart .notice{background:linear-gradient(135deg,#1764b5 0%,#104b91 100%)!important;border-color:#70b4ff!important;color:#fff!important}
-
 /* Make the new-product area in Purchases unmistakable */
 #buyNewProduct.notice{background:linear-gradient(145deg,#123f75 0%,#0d2d55 100%)!important;border:2px solid #4b9df0!important;border-right:6px solid #79bdff!important;border-radius:16px!important;padding:18px!important;color:#fff!important;box-shadow:0 8px 24px rgba(10,65,125,.32),inset 0 1px 0 rgba(255,255,255,.14)!important}
 #buyNewProduct h3{color:#fff!important;font-size:19px!important;font-weight:850!important;margin:0 0 14px!important}
@@ -184,7 +178,7 @@ const permissionList=[
 ];
 function can(k){return perms.has("*")||perms.has(k)}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function msg(id,t,ok=false){const e=$(id);if(e){e.textContent=t;e.style.color=ok?"#58d6a6":"#ffbdad"}}
+function msg(id,t,ok=false){const e=$(id);if(e){let text=String(t??"");if(/product_units_identifier_unique|duplicate key.*identifier/i.test(text))text="هيدا الرقم التسلسلي أو IMEI مسجّل من قبل. فتّش عنه بالمخزون قبل ما تضيفه.";else if(/products_barcode_unique|duplicate key.*barcode/i.test(text))text="هيدا الباركود مستخدم لصنف تاني. جرّب امسحه أو اختار الصنف الموجود.";e.textContent=text;e.style.color=ok?"#58d6a6":"#ffbdad"}}
 async function call(fn,args){const {data,error}=await db.rpc(fn,args);if(error)throw error;return data}
 async function loadContext(u){
  user=u;const {data:p,error}=await db.from("profiles").select("*").eq("id",u.id).single();if(error)throw error;if(!p?.active)throw Error("الحساب غير مفعّل");profile=p;
@@ -481,6 +475,12 @@ async function productPage(h){
    if(!can("products.manage"))throw Error("لا تملك صلاحية إدارة المنتجات");
    const name=$("pName").value.trim(),barcode=$("pBarcode").value.trim()||null,buy=Number($("pBuy").value),sell=Number($("pSell").value),qty=Number($("pQty").value),trackingType=$("pIsPhone").checked?"imei":"quantity";
    if(!name)throw Error("اسم المنتج مطلوب");if(!Number.isFinite(buy)||buy<0||!Number.isFinite(sell)||sell<0)throw Error("تحقّق من الأسعار");if(!Number.isFinite(qty)||qty<0)throw Error("الكمية الافتتاحية غير صالحة");if(trackingType==="imei"&&qty>0)throw Error("لصنف IMEI، خلّي الكمية الافتتاحية صفر وسجّل الأجهزة مع أرقامها عبر فاتورة المشتريات.");
+   const {data:catalog,error:catalogError}=await db.from("products").select("id,name,barcode,image_url").limit(1500);if(catalogError)throw catalogError;
+   const norm=v=>String(v||"").trim().toLocaleLowerCase("ar");
+   const sameName=(catalog||[]).filter(p=>norm(p.name)===norm(name));
+   if(sameName.length){const found=sameName.slice(0,5).map(p=>p.name).join("، ");if(!window.confirm("تنبيه: في صنف مسجّل بنفس الاسم («"+found+"»). بدك تكمل وتضيف صنف جديد رغم وجوده؟"))throw Error("تم إلغاء الإضافة لتفادي تكرار اسم الصنف.");}
+   if(barcode){const sameCode=(catalog||[]).find(p=>norm(p.barcode)===norm(barcode));if(sameCode)throw Error("الباركود مستخدم مسبقاً مع الصنف: "+sameCode.name+". افتح الصنف الموجود بدل ما تسجّله مرة تانية.");}
+   if(newImageData){const sameImage=(catalog||[]).find(p=>p.image_url&&p.image_url===newImageData);if(sameImage&&!window.confirm("تنبيه: نفس الصورة مستخدمة مسبقاً للصنف «"+sameImage.name+"». بدك تكمل رغم تكرار الصورة؟"))throw Error("تم إلغاء الإضافة لأن الصورة مستخدمة من قبل.");}
    const result=await call("create_pos_product",{p_branch_id:branchId,p_name:name,p_barcode:barcode,p_category:null,p_tracking_type:trackingType,p_protector_type:null,p_purchase_price_usd:buy,p_sell_price_usd:sell,p_opening_quantity:qty});
    if(!result?.product_id)throw Error("لم يتم إرجاع رقم المنتج");
    if(newImageData){const {error}=await db.from("products").update({image_url:newImageData}).eq("id",result.product_id);if(error)throw Error("تم إنشاء المنتج لكن تعذّر حفظ الصورة: "+error.message)}
