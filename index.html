@@ -282,13 +282,43 @@ function branchSelect(){return '<select id="branchPick">'+branches.map(b=>'<opti
 async function home(h){const currentBranch=branches.find(b=>b.id===branchId);const notice=currentBranch?'الفرع الحالي: '+esc(currentBranch.name)+' — يمكنك البدء بإضافة المنتجات والمخزون.':'ابدأ بإنشاء فرع، ثم أضف المنتجات والمخزون. لا توجد أسماء أو فروع جاهزة مسبقاً.';h.innerHTML='<div class="panel"><div class="sectionhead"><h2>مرحباً '+esc(profile.full_name||profile.username)+'</h2><span class="tag">بيئة Testing</span></div><p class="muted">'+(currentBranch?'تم تحديد الفرع ويمكنك العمل عليه.':'اختر الفرع للعمل عليه. الأقسام تظهر حسب الصلاحيات الممنوحة لحسابك.')+'</p><label>الفرع الحالي</label>'+branchSelect()+'</div><div class="grid"><div class="panel"><h3>حالة الحساب</h3><p>الدور: '+esc(profile.role)+'</p><p>الفروع المتاحة: '+branches.length+'</p><p>الصلاحيات: '+(perms.has("*")?"كاملة":perms.size)+'</p></div><div class="panel"><h3>تنبيه</h3><p class="muted">'+notice+'</p></div></div>';
 
  if(can("settings.manage")){
-  const {data:fxPending,error:fxPendingError}=await db.from("fx_rate_change_requests").select("id,requested_by").eq("status","pending").limit(1);
+  const {data:fxPending,error:fxPendingError}=await db.from("fx_rate_change_requests").select("id,old_rate,requested_rate,requested_by,created_at").eq("status","pending").order("created_at",{ascending:false}).limit(1);
   if(fxPendingError)throw fxPendingError;
   if(fxPending?.length){
-   const noticePanel=document.createElement("div");noticePanel.className="panel notice";
-   const noticeText=document.createElement("p");noticeText.textContent=fxPending[0].requested_by===user.id?"طلب تعديل سعر الصرف الذي أرسلته بانتظار مدير آخر.":"🔔 يوجد طلب تعديل سعر صرف بانتظار موافقتك أو رفضك.";
-   const openSettings=document.createElement("button");openSettings.className="btn";openSettings.type="button";openSettings.textContent="مراجعة طلب سعر الصرف";openSettings.onclick=()=>renderPage("settings");
-   noticePanel.append(noticeText,openSettings);h.appendChild(noticePanel);
+   const request=fxPending[0];
+   const {data:requester,error:requesterError}=await db.from("profiles").select("full_name,username").eq("id",request.requested_by).maybeSingle();
+   if(requesterError)throw requesterError;
+   const ownRequest=request.requested_by===user.id;
+   const noticePanel=document.createElement("div");noticePanel.className="panel";
+   noticePanel.style.cssText="border:2px solid "+(ownRequest?"var(--line)":"#d8ad63")+";background:linear-gradient(145deg,rgba(111,79,27,.22),rgba(24,43,67,.96));";
+   const heading=document.createElement("h2");heading.textContent="🔔 طلب تعديل سعر الصرف بانتظار المراجعة";noticePanel.appendChild(heading);
+   const who=document.createElement("p");who.textContent="مقدّم الطلب: "+(requester?.full_name||requester?.username||"مستخدم");noticePanel.appendChild(who);
+   const oldRate=document.createElement("p");oldRate.textContent="السعر الحالي: "+(request.old_rate==null?"غير محدد":Number(request.old_rate).toLocaleString("en-US"))+" ل.ل لكل دولار";noticePanel.appendChild(oldRate);
+   const newRate=document.createElement("p");newRate.textContent="السعر المطلوب: "+Number(request.requested_rate).toLocaleString("en-US")+" ل.ل لكل دولار";noticePanel.appendChild(newRate);
+   const when=document.createElement("p");when.className="muted";when.textContent=new Date(request.created_at).toLocaleString("ar-LB");noticePanel.appendChild(when);
+   if(ownRequest){
+    const waiting=document.createElement("p");waiting.textContent="طلبك بانتظار مراجعة مدير آخر. ما رح يتغيّر سعر الصرف قبل الموافقة.";noticePanel.appendChild(waiting);
+   }else{
+    const info=document.createElement("p");info.textContent="يرجى مراجعة السعر واختيار الموافقة أو الرفض.";noticePanel.appendChild(info);
+    const actions=document.createElement("div");actions.className="actions";
+    const approve=document.createElement("button");approve.type="button";approve.className="btn green";approve.textContent="✓ موافقة واعتماد السعر";
+    const reject=document.createElement("button");reject.type="button";reject.className="btn red";reject.textContent="✕ رفض الطلب";
+    const status=document.createElement("div");status.className="msg";
+    const review=async accepted=>{
+     approve.disabled=true;reject.disabled=true;status.textContent="جارٍ تسجيل قرارك...";
+     try{
+      const {data,error}=await db.rpc("review_app_fx_rate_change",{p_request_id:request.id,p_approve:accepted});
+      if(error)throw error;
+      status.textContent=accepted?"تمت الموافقة واعتماد سعر الصرف الجديد.":"تم رفض طلب تعديل سعر الصرف.";
+      status.style.color="#58d6a6";
+      await home(h);
+     }catch(err){status.textContent=err?.message||"تعذّرت مراجعة الطلب.";status.style.color="#ffbdad";approve.disabled=false;reject.disabled=false}
+    };
+    approve.onclick=()=>review(true);
+    reject.onclick=()=>{if(window.confirm("أكيد بدك ترفض طلب تعديل سعر الصرف؟"))review(false)};
+    actions.append(approve,reject);noticePanel.append(actions,status);
+   }
+   h.prepend(noticePanel);
   }
  }
 
