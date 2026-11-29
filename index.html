@@ -313,7 +313,7 @@ async function productPage(h){
  if(!branchId)throw Error("أنشئ فرعاً أولاً");
  const [{data:rows,error},{data:units,error:ue}]=await Promise.all([
   db.from("branch_stock").select("quantity,product:products(id,name,barcode,category,tracking_type,sell_price_usd,purchase_price_usd,image_url)").eq("branch_id",branchId),
-  db.from("product_units").select("product_id,identifier,identifier_type,status,product:products(name)").eq("branch_id",branchId).order("created_at",{ascending:false}).limit(300)
+  db.from("product_units").select("product_id,identifier,identifier_type,status,product:products(name)").eq("branch_id",branchId).order("created_at",{ascending:false})
  ]);
  if(error)throw error;if(ue)throw ue;
  products=(rows||[]).filter(x=>x.product).map(x=>({...x.product,quantity:["imei","serial"].includes(x.product.tracking_type)?(units||[]).filter(u=>u.product_id===x.product.id&&u.status==="available").length:Number(x.quantity)}));
@@ -324,6 +324,7 @@ async function productPage(h){
  '<div class="field full"><label>صورة المنتج</label><input id="pImage" type="file" accept="image/*" capture="environment"><div id="pImagePreview" style="margin-top:9px"></div><small class="muted">اختار صورة من الجهاز أو صوّر المنتج مباشرةً.</small></div>'+
  '<div><label>سعر الشراء $</label><input id="pBuy" type="number" min="0" step=".01" value="0"></div>'+
  '<div><label>سعر البيع $</label><input id="pSell" type="number" min="0" step=".01" value="0"></div>'+
+ '<div class="field full"><label style="display:flex;align-items:center;gap:10px"><input id="pIsPhone" type="checkbox" style="width:20px;height:20px"> هيدا تلفون أو جهاز إلو IMEI</label><div id="pImeiHint" class="notice hidden">رح يتفعّل تتبّع IMEI لهالصنف. بتدخل رقم IMEI لكل جهاز عند تسجيل فاتورة المشتريات، رقم بكل سطر.</div></div>'+
  '<div><label>الكمية الافتتاحية</label><input id="pQty" type="number" min="0" step=".01" value="0"></div></div>'+
  '<button class="btn" id="saveProduct">حفظ المنتج</button><div id="pMsg" class="msg"></div></div>'+
  '<div class="panel"><h2>مخزون الفرع</h2><div class="tablewrap"><table><thead><tr><th>الصورة</th><th>المنتج</th><th>الباركود</th><th>الكمية</th><th>شراء $</th><th>بيع $</th><th>تعديل الصورة</th><th></th></tr></thead><tbody>'+
@@ -334,10 +335,13 @@ async function productPage(h){
  '<td>'+(can("products.manage")?'<input aria-label="سعر البيع" type="number" min="0" step=".01" value="'+Number(p.sell_price_usd||0)+'" data-product-sell="'+p.id+'" style="width:90px">':p.sell_price_usd)+'</td>'+
  '<td>'+(can("products.manage")?'<input type="file" accept="image/*" capture="environment" data-product-image="'+p.id+'" style="max-width:150px">':'—')+'</td>'+
  '<td>'+(can("products.manage")?'<button class="btn" type="button" data-product-save="'+p.id+'">حفظ بيانات</button>':'')+'</td></tr>').join("")+
+ '</tbody></table></div></div><div class="panel"><div class="sectionhead"><h2>تقرير الجردة</h2><span class="tag">حسب المخزون الفعلي</span></div><p class="muted">الأجهزة تُحسب من أرقام IMEI المتوفرة، وباقي الأصناف من كمية المخزون. المبيع والمرتجع والتالف ظاهرين بشكل منفصل.</p><div class="tablewrap"><table><thead><tr><th>الصنف</th><th>نوع الجرد</th><th>المتوفر</th><th>IMEI مسجّلة</th><th>مباع</th><th>مرتجع</th><th>تالف</th></tr></thead><tbody>'+
+ products.map(p=>{const us=(units||[]).filter(u=>u.product_id===p.id),tracked=["imei","serial"].includes(p.tracking_type),available=tracked?us.filter(u=>u.status==="available").length:Number((rows||[]).find(x=>x.product?.id===p.id)?.quantity||0);return '<tr><td>'+esc(p.name)+'</td><td>'+(tracked?"IMEI / Serial":"كمية")+'</td><td><b>'+available+'</b></td><td>'+(tracked?us.length:"—")+'</td><td>'+(tracked?us.filter(u=>u.status==="sold").length:"—")+'</td><td>'+(tracked?us.filter(u=>u.status==="returned").length:"—")+'</td><td>'+(tracked?us.filter(u=>u.status==="damaged").length:"—")+'</td></tr>'}).join("")+
  '</tbody></table></div></div><div class="panel"><h2>الأجهزة والأرقام التسلسلية</h2><p class="muted">الأرقام المسجلة في هذا الفرع وحالتها الحالية.</p><div class="tablewrap"><table><thead><tr><th>المنتج</th><th>نوع الرقم</th><th>IMEI / Serial</th><th>الحالة</th></tr></thead><tbody>'+
  (units||[]).map(u=>'<tr><td>'+esc(u.product?.name||"")+'</td><td>'+esc(u.identifier_type)+'</td><td>'+esc(u.identifier)+'</td><td>'+(u.status==="available"?"متوفر":u.status==="sold"?"مباع":u.status==="returned"?"مرتجع":"تالف")+'</td></tr>').join("")+
  '</tbody></table></div></div>';
  h.innerHTML=html;
+ $("pIsPhone").onchange=()=>$("pImeiHint").classList.toggle("hidden",!$("pIsPhone").checked);
  let newImageData=null;
  const imageToDataUrl=file=>new Promise((resolve,reject)=>{
   if(!file||!file.type.startsWith("image/"))return reject(Error("اختار ملف صورة صالحاً"));
@@ -385,9 +389,9 @@ async function productPage(h){
   const b=$("saveProduct");b.disabled=true;
   try{
    if(!can("products.manage"))throw Error("لا تملك صلاحية إدارة المنتجات");
-   const name=$("pName").value.trim(),barcode=$("pBarcode").value.trim()||null,buy=Number($("pBuy").value),sell=Number($("pSell").value),qty=Number($("pQty").value);
-   if(!name)throw Error("اسم المنتج مطلوب");if(!Number.isFinite(buy)||buy<0||!Number.isFinite(sell)||sell<0)throw Error("تحقّق من الأسعار");if(!Number.isFinite(qty)||qty<0)throw Error("الكمية الافتتاحية غير صالحة");
-   const result=await call("create_pos_product",{p_branch_id:branchId,p_name:name,p_barcode:barcode,p_category:null,p_tracking_type:"quantity",p_protector_type:null,p_purchase_price_usd:buy,p_sell_price_usd:sell,p_opening_quantity:qty});
+   const name=$("pName").value.trim(),barcode=$("pBarcode").value.trim()||null,buy=Number($("pBuy").value),sell=Number($("pSell").value),qty=Number($("pQty").value),trackingType=$("pIsPhone").checked?"imei":"quantity";
+   if(!name)throw Error("اسم المنتج مطلوب");if(!Number.isFinite(buy)||buy<0||!Number.isFinite(sell)||sell<0)throw Error("تحقّق من الأسعار");if(!Number.isFinite(qty)||qty<0)throw Error("الكمية الافتتاحية غير صالحة");if(trackingType==="imei"&&qty>0)throw Error("لصنف IMEI، خلّي الكمية الافتتاحية صفر وسجّل الأجهزة مع أرقامها عبر فاتورة المشتريات.");
+   const result=await call("create_pos_product",{p_branch_id:branchId,p_name:name,p_barcode:barcode,p_category:null,p_tracking_type:trackingType,p_protector_type:null,p_purchase_price_usd:buy,p_sell_price_usd:sell,p_opening_quantity:qty});
    if(!result?.product_id)throw Error("لم يتم إرجاع رقم المنتج");
    if(newImageData){const {error}=await db.from("products").update({image_url:newImageData}).eq("id",result.product_id);if(error)throw Error("تم إنشاء المنتج لكن تعذّر حفظ الصورة: "+error.message)}
    msg("pMsg","تم حفظ المنتج والصورة والمخزون معاً",true);await productPage(h)
