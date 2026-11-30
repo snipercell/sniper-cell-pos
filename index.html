@@ -128,15 +128,9 @@ html[data-theme="light"] .login-card:before{border-color:rgba(48,119,191,.14);bo
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;scroll-behavior:auto!important}}
 .btn.add-to-invoice{min-height:54px;min-width:190px;padding:15px 26px;font-size:17px;font-weight:850;letter-spacing:.1px;border:1px solid rgba(141,194,255,.55);background:linear-gradient(135deg,#277edc,#1755a6);box-shadow:0 8px 22px rgba(39,126,220,.34),inset 0 1px 0 rgba(255,255,255,.2);border-radius:13px;transition:transform .15s,box-shadow .15s}.btn.add-to-invoice:hover{transform:translateY(-2px);box-shadow:0 11px 26px rgba(39,126,220,.42)}.btn.add-to-invoice:active{transform:translateY(1px) scale(.99)}@media(max-width:520px){.btn.add-to-invoice{width:100%;min-height:58px;font-size:18px}}
 
-/* Make the new-product area in Purchases unmistakable */
-#buyNewProduct.notice{background:linear-gradient(145deg,#123f75 0%,#0d2d55 100%)!important;border:2px solid #4b9df0!important;border-right:6px solid #79bdff!important;border-radius:16px!important;padding:18px!important;color:#fff!important;box-shadow:0 8px 24px rgba(10,65,125,.32),inset 0 1px 0 rgba(255,255,255,.14)!important}
-#buyNewProduct h3{color:#fff!important;font-size:19px!important;font-weight:850!important;margin:0 0 14px!important}
-#buyNewProduct label{color:#e7f3ff!important;font-weight:750!important}
-#buyNewProduct input:not([type=checkbox]),#buyNewProduct select,#buyNewProduct textarea{background:#f8fbff!important;color:#152b45!important;border:2px solid #82baff!important;border-radius:10px!important}
-#buyNewProduct input::placeholder,#buyNewProduct textarea::placeholder{color:#71859c!important}
-#buyNewProduct .muted,#buyNewProduct .msg{color:#d7eaff!important}
-#buyNewProduct .btn{border:1px solid #a7d2ff!important;box-shadow:0 5px 15px rgba(0,0,0,.22)!important}
-html[data-theme="light"] #buyNewProduct.notice{background:linear-gradient(145deg,#155da8 0%,#10457f 100%)!important;color:#fff!important}
+/* Keep the new-product form in the app's original panel colors */
+#buyNewProduct.notice{background:linear-gradient(145deg,rgba(24,43,67,.96),rgba(14,27,44,.97))!important;border:1px solid var(--line)!important;border-radius:16px!important;padding:18px!important;color:var(--txt)!important;box-shadow:0 10px 28px rgba(0,0,0,.10)!important}
+#buyNewProduct h3{color:var(--txt)!important;font-size:19px!important;font-weight:850!important;margin:0 0 14px!important}
 \n.sale-history-panel{padding:10px 14px;margin-top:10px;margin-bottom:10px}.sale-history-compact>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;font-weight:800;font-size:14px;color:var(--txt);padding:2px 0}.sale-history-compact>summary::-webkit-details-marker{display:none}.sale-history-compact>summary:after{content:"＋";font-size:18px;color:var(--blue);font-weight:800;margin-right:auto}.sale-history-compact[open]>summary:after{content:"−"}.sale-history-compact>summary small{font-size:11px;font-weight:500;color:var(--muted)}.sale-history-content{padding-top:10px}.sale-history-content label{margin:0 0 5px;font-size:12px}.sale-history-content input{padding:8px 10px;font-size:13px}.sale-history-content table{min-width:480px}.sale-history-content th,.sale-history-content td{padding:7px 9px;font-size:12px}\n
 /* Compact, smoother sales invoice form */
 .sale-entry-panel{padding:13px 15px}
@@ -192,13 +186,13 @@ html[data-theme="light"] #buyNewProduct.notice{background:linear-gradient(145deg
 .buy-new-product-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;}
 .buy-new-product-modal-head h3{margin:0!important;font-size:21px!important;}
 .buy-new-product-close{flex:0 0 auto;padding:8px 12px;}
-#buyNewProduct.buy-new-product-modal-content{display:block!important;width:100%;max-width:none;margin:0;padding:16px!important;border:2px solid #4b9df0!important;border-radius:14px!important;background:linear-gradient(145deg,#123f75 0%,#0d2d55 100%)!important;box-shadow:none!important;}
+#buyNewProduct.buy-new-product-modal-content{display:block!important;width:100%;max-width:none;margin:0;padding:16px!important;border:1px solid var(--line)!important;border-radius:14px!important;background:linear-gradient(145deg,rgba(24,43,67,.96),rgba(14,27,44,.97))!important;box-shadow:none!important;}
 #buyNewProduct.buy-new-product-modal-content h3{display:none;}
 #buyNewProduct.buy-new-product-modal-content input:not([type=checkbox]),#buyNewProduct.buy-new-product-modal-content select,#buyNewProduct.buy-new-product-modal-content textarea{min-height:44px;font-size:16px;padding:10px 12px;}
 #buyNewProduct.buy-new-product-modal-content .actions{gap:9px;align-items:center;}
 #buyNewProduct.buy-new-product-modal-content #createBuyNewProduct{min-height:48px;font-size:16px;font-weight:800;}
 html[data-theme="light"] .buy-new-product-dialog{background:linear-gradient(145deg,#fff,#f4f8fd);border-color:#c8d9ec;box-shadow:0 24px 80px rgba(20,45,75,.25);}
-html[data-theme="light"] #buyNewProduct.buy-new-product-modal-content{background:linear-gradient(145deg,#155da8 0%,#10457f 100%)!important;}
+html[data-theme="light"] #buyNewProduct.buy-new-product-modal-content{background:linear-gradient(145deg,#fff,#f9fbfe)!important;border-color:#dce5f0!important;color:var(--txt)!important;}
 @media(max-width:600px){.buy-new-product-overlay{padding:8px;align-items:flex-start}.buy-new-product-dialog{max-height:96dvh;padding:10px;border-radius:15px}.buy-new-product-modal-head h3{font-size:18px!important}#buyNewProduct.buy-new-product-modal-content{padding:12px!important}}
 
 /* Returns: keep both image-search options aligned side by side */
