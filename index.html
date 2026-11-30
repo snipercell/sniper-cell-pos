@@ -962,7 +962,7 @@ async function maintenancePage(h){
   ]);
   if(orders.error)throw orders.error;if(inventory.error)throw inventory.error;r=orders.data||[];stock=inventory.data||[];
  }else if(can("maintenance.create")){
-  const inv=await db.from("maintenance_stock").select("quantity,product:products(id,name,purchase_price_usd)").eq("branch_id",branchId).gt("quantity",0);
+  const inv=await db.from("maintenance_stock").select("quantity,average_cost_usd,product:products(id,name)").eq("branch_id",branchId).gt("quantity",0);
   if(inv.error)throw inv.error;stock=inv.data||[];
  }
  const statuses=[["received","تم الاستلام"],["in_progress","قيد التصليح"],["waiting_parts","بانتظار قطع"],["ready","جاهز للتسليم"],["delivered","تم التسليم"],["cancelled","ملغي"]];
