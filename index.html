@@ -954,21 +954,63 @@ async function maintenancePage(h){
  const canRead=can("maintenance.view");
  if(!canRead&&!can("maintenance.create")&&!can("maintenance.manage"))throw Error("لا تملك صلاحية الصيانة");
  if(!branchId)throw Error("اختار فرعاً أولاً");
- let r=[];
- if(canRead){const result=await db.from("maintenance").select("*").eq("branch_id",branchId).order("created_at",{ascending:false}).limit(100);if(result.error)throw result.error;r=result.data||[]}
+ let r=[],stock=[];
+ if(canRead){
+  const [orders,inventory]=await Promise.all([
+   db.from("maintenance").select("*,maintenance_parts(quantity,unit_cost_usd,line_cost_usd,product:products(name))").eq("branch_id",branchId).order("created_at",{ascending:false}).limit(100),
+   db.from("maintenance_stock").select("quantity,product:products(id,name,purchase_price_usd)").eq("branch_id",branchId).gt("quantity",0).order("updated_at",{ascending:false})
+  ]);
+  if(orders.error)throw orders.error;if(inventory.error)throw inventory.error;r=orders.data||[];stock=inventory.data||[];
+ }else if(can("maintenance.create")){
+  const inv=await db.from("maintenance_stock").select("quantity,product:products(id,name,purchase_price_usd)").eq("branch_id",branchId).gt("quantity",0);
+  if(inv.error)throw inv.error;stock=inv.data||[];
+ }
  const statuses=[["received","تم الاستلام"],["in_progress","قيد التصليح"],["waiting_parts","بانتظار قطع"],["ready","جاهز للتسليم"],["delivered","تم التسليم"],["cancelled","ملغي"]];
  const statusLabel=value=>statuses.find(x=>x[0]===value)?.[1]||value||"—";
  const rowsHtml=r.map(x=>{
-  const num=esc(String(x.maintenance_number??"—"));
-  const status=statusLabel(x.status);
+  const num=esc(String(x.maintenance_number??"—")),status=statusLabel(x.status);
+  const parts=x.maintenance_parts||[],cost=parts.reduce((n,p)=>n+Number(p.line_cost_usd||0),0),price=Number(x.total_price_usd||0),profit=x.repair_only?price:price-cost;
+  const partsText=x.repair_only?"أجرة تصليح فقط — بدون قطع":parts.length?parts.map(p=>esc(p.product?.name||"قطعة")+" × "+Number(p.quantity||0)).join("، "):(x.parts||"—");
   const controls=can("maintenance.manage")?'<div class="maint-status-edit"><label>تحديث حالة الصيانة</label><div class="actions"><select data-maint-status="'+x.id+'" style="min-width:150px">'+statuses.map(st=>'<option value="'+st[0]+'" '+(st[0]===x.status?'selected':'')+'>'+st[1]+'</option>').join("")+'</select><button class="btn" type="button" data-maint-save="'+x.id+'">حفظ الحالة</button></div></div>':"";
-  return '<tr class="maint-summary-row"><td><button type="button" class="btn ghost maint-toggle" data-maint-toggle="'+x.id+'" aria-expanded="false">#'+num+'　＋</button></td><td>'+esc(x.customer_name)+'</td><td>'+esc(x.customer_phone||"—")+'</td><td><span class="tag">'+esc(status)+'</span></td><td>'+new Date(x.created_at).toLocaleString("ar-LB")+'</td></tr><tr class="maint-detail-row hidden" id="maint-detail-'+x.id+'"><td colspan="5"><div class="maint-detail-content"><strong>تفاصيل طلب الصيانة رقم #'+num+'</strong><div class="maint-detail-grid"><div><small>اسم العميل</small><b>'+esc(x.customer_name)+'</b></div><div><small>رقم الهاتف</small><b>'+esc(x.customer_phone||"—")+'</b></div><div><small>الحالة</small><b>'+esc(status)+'</b></div><div><small>وصف العطل</small><b>'+esc(x.fault_description)+'</b></div><div><small>القطع المطلوبة / المستعملة</small><b>'+esc(x.parts||"—")+'</b></div><div><small>تاريخ الاستلام</small><b>'+new Date(x.created_at).toLocaleString("ar-LB")+'</b></div></div>'+controls+'</div></td></tr>';
+  return '<tr class="maint-summary-row"><td><button type="button" class="btn ghost maint-toggle" data-maint-toggle="'+x.id+'" aria-expanded="false">#'+num+'　＋</button></td><td>'+esc(x.customer_name)+'</td><td>'+esc(x.customer_phone||"—")+'</td><td><span class="tag">'+esc(status)+'</span></td><td>$'+price.toFixed(2)+'</td><td>'+new Date(x.created_at).toLocaleString("ar-LB")+'</td></tr><tr class="maint-detail-row hidden" id="maint-detail-'+x.id+'"><td colspan="6"><div class="maint-detail-content"><strong>تفاصيل طلب الصيانة رقم #'+num+'</strong><div class="maint-detail-grid"><div><small>اسم العميل</small><b>'+esc(x.customer_name)+'</b></div><div><small>رقم الهاتف</small><b>'+esc(x.customer_phone||"—")+'</b></div><div><small>الحالة</small><b>'+esc(status)+'</b></div><div><small>وصف العطل</small><b>'+esc(x.fault_description)+'</b></div><div><small>القطع المستخدمة</small><b>'+partsText+'</b></div><div><small>سعر الصيانة</small><b>$'+price.toFixed(2)+'</b></div><div><small>تكلفة القطع</small><b>$'+cost.toFixed(2)+'</b></div><div><small>الربح</small><b>$'+profit.toFixed(2)+'</b></div><div><small>تاريخ الاستلام</small><b>'+new Date(x.created_at).toLocaleString("ar-LB")+'</b></div></div>'+controls+'</div></td></tr>';
  }).join("");
- const listHtml=canRead?'<div class="panel"><div class="sectionhead"><h2>طلبات الصيانة</h2><span class="tag">'+r.length+' طلب</span></div><p class="muted">اضغط على الطلب لعرض تفاصيله.</p><div class="tablewrap"><table><thead><tr><th>رقم الصيانة</th><th>العميل</th><th>الهاتف</th><th>الحالة</th><th>تاريخ الاستلام</th></tr></thead><tbody>'+(rowsHtml||'<tr><td colspan="5" class="muted">ما في طلبات صيانة مسجّلة</td></tr>')+'</tbody></table></div></div>':'<div class="notice">لديك صلاحية تسجيل طلبات الصيانة، لكن عرض الطلبات يتطلب صلاحية «عرض الصيانة».</div>';
- h.innerHTML=(can("maintenance.create")?'<div class="panel"><h2>استلام جهاز للصيانة</h2><div class="formgrid"><div><label>اسم العميل</label><input id="mName"></div><div><label>الهاتف</label><input id="mPhone"></div><div class="field full"><label>العطل</label><textarea id="mFault"></textarea></div><div class="field full"><label>القطع المطلوبة / المستعملة</label><textarea id="mParts"></textarea></div></div><button class="btn" id="saveMaint">حفظ الطلب</button><div id="mMsg" class="msg"></div></div>':'')+listHtml;
+ const listHtml=canRead?'<div class="panel"><div class="sectionhead"><h2>طلبات الصيانة</h2><span class="tag">'+r.length+' طلب</span></div><p class="muted">اضغط على الطلب لعرض تفاصيله.</p><div class="tablewrap"><table><thead><tr><th>رقم الصيانة</th><th>العميل</th><th>الهاتف</th><th>الحالة</th><th>السعر</th><th>تاريخ الاستلام</th></tr></thead><tbody>'+(rowsHtml||'<tr><td colspan="6" class="muted">ما في طلبات صيانة مسجّلة</td></tr>')+'</tbody></table></div></div>':'<div class="notice">لديك صلاحية تسجيل طلبات الصيانة، لكن عرض الطلبات يتطلب صلاحية «عرض الصيانة».</div>';
+ const stockOptions=stock.map(x=>'<option value="'+x.product.id+'" data-cost="'+Number(x.product.purchase_price_usd||0)+'" data-available="'+Number(x.quantity||0)+'">'+esc(x.product.name)+' — متوفر '+Number(x.quantity||0)+'</option>').join("");
+ const form=can("maintenance.create")?'<div class="panel"><h2>استلام جهاز للصيانة</h2><div class="formgrid"><div><label>اسم العميل</label><input id="mName"></div><div><label>الهاتف</label><input id="mPhone"></div><div class="field full"><label>العطل</label><textarea id="mFault"></textarea></div><div class="field full"><label>السعر الإجمالي للصيانة بالدولار $</label><input id="mPrice" type="number" min="0" step=".01" placeholder="اكتب السعر الذي سيدفعه الزبون"></div><div class="field full"><label style="display:flex;align-items:center;gap:9px"><input id="mRepairOnly" type="checkbox" style="width:20px;height:20px"> أجرة تصليح فقط — بدون قطع (المبلغ كله ربح صافي)</label></div><div class="field full" id="mPartsPanel"><h3>القطع المستخدمة من مخزون الصيانة</h3><div class="formgrid"><div><label>اختار القطعة</label><select id="mPartProduct"><option value="">اختار قطعة</option>'+stockOptions+'</select></div><div><label>الكمية</label><input id="mPartQty" type="number" min=".01" step=".01" value="1"></div></div><button class="btn ghost" type="button" id="mAddPart" style="margin-top:8px">＋ إضافة القطعة</button><div id="mPartCart" class="notice" style="margin-top:10px">ما أضفت قطع بعد.</div></div></div><button class="btn" id="saveMaint">حفظ طلب الصيانة</button><div id="mMsg" class="msg"></div></div>':'';
+ h.innerHTML=form+listHtml;
+ let partsCart=[];
+ const drawParts=()=>{
+  const box=$("mPartCart");if(!box)return;
+  box.innerHTML=partsCart.length?partsCart.map((x,i)=>'<div class="actions" style="justify-content:space-between"><span>'+esc(x.name)+' × '+x.quantity+' — كلفة $'+(x.unit_cost_usd*x.quantity).toFixed(2)+'</span><button type="button" class="btn red" data-mpart-remove="'+i+'">حذف</button></div>').join(""):'ما أضفت قطع بعد.';
+  box.querySelectorAll("[data-mpart-remove]").forEach(b=>b.onclick=()=>{partsCart.splice(Number(b.dataset.mpartRemove),1);drawParts()});
+ };
+ if($("mRepairOnly"))$("mRepairOnly").onchange=()=>{$("mPartsPanel").classList.toggle("hidden",$("mRepairOnly").checked);if($("mRepairOnly").checked){partsCart=[];drawParts()}};
+ if($("mAddPart"))$("mAddPart").onclick=()=>{
+  const sel=$("mPartProduct"),opt=sel.selectedOptions[0],qty=Number($("mPartQty").value);
+  if(!opt?.value)return msg("mMsg","اختار قطعة من مخزون الصيانة");
+  if(!Number.isFinite(qty)||qty<=0)return msg("mMsg","أدخل كمية صحيحة");
+  const available=Number(opt.dataset.available||0),already=partsCart.filter(x=>x.product_id===opt.value).reduce((n,x)=>n+x.quantity,0);
+  if(qty+already>available)return msg("mMsg","الكمية المطلوبة أكبر من المتوفر ("+available+")");
+  const old=partsCart.find(x=>x.product_id===opt.value);
+  if(old)old.quantity+=qty;else partsCart.push({product_id:opt.value,name:opt.textContent.split(" — متوفر")[0],quantity:qty,unit_cost_usd:Number(opt.dataset.cost||0)});
+  $("mPartQty").value="1";drawParts();msg("mMsg","تمت إضافة القطعة",true);
+ };
+ if($("saveMaint"))$("saveMaint").onclick=async()=>{
+  const b=$("saveMaint");b.disabled=true;
+  try{
+   const name=$("mName").value.trim(),fault=$("mFault").value.trim(),price=Number($("mPrice").value),repairOnly=$("mRepairOnly").checked;
+   if(!name||!fault)throw Error("اسم العميل ووصف العطل مطلوبان");
+   if(!Number.isFinite(price)||price<0||$("mPrice").value.trim()==="")throw Error("أدخل السعر الإجمالي للصيانة");
+   if(repairOnly&&partsCart.length)throw Error("أجرة التصليح فقط لا تتضمن قطعاً");
+   if(!repairOnly&&!partsCart.length)throw Error("اختار قطعة واحدة على الأقل أو فعّل أجرة تصليح فقط");
+   const {data,error}=await db.rpc("create_maintenance_order",{p_branch_id:branchId,p_customer_name:name,p_customer_phone:$("mPhone").value.trim(),p_fault_description:fault,p_total_price_usd:price,p_repair_only:repairOnly,p_parts:partsCart.map(({product_id,quantity})=>({product_id,quantity}))});
+   if(error)throw error;
+   msg("mMsg","تم حفظ طلب الصيانة",true);
+   await maintenancePage(h);
+  }catch(e){msg("mMsg",e.message)}finally{b.disabled=false}
+ };
  h.querySelectorAll("[data-maint-toggle]").forEach(b=>b.onclick=()=>{const detail=$("maint-detail-"+b.dataset.maintToggle);if(!detail)return;const opening=detail.classList.contains("hidden");detail.classList.toggle("hidden");b.setAttribute("aria-expanded",String(opening));b.textContent=b.textContent.replace(opening?"＋":"−",opening?"−":"＋")});
- if($("saveMaint"))$("saveMaint").onclick=async()=>{const b=$("saveMaint");b.disabled=true;try{const name=$("mName").value.trim(),fault=$("mFault").value.trim();if(!name||!fault)throw Error("اسم العميل ووصف العطل مطلوبان");const {error}=await db.from("maintenance").insert({branch_id:branchId,customer_name:name,customer_phone:$("mPhone").value.trim(),fault_description:fault,parts:$("mParts").value.trim(),created_by:user.id});if(error)throw error;msg("mMsg","تم حفظ طلب الصيانة",true);await maintenancePage(h)}catch(e){msg("mMsg",e.message)}finally{b.disabled=false}};
- h.querySelectorAll("[data-maint-save]").forEach(b=>b.onclick=async()=>{const id=b.dataset.maintSave,select=h.querySelector('[data-maint-status="'+id+'"]'),status=select?.value;if(!can("maintenance.manage")||!canRead)return msg("mMsg","تحتاج صلاحية عرض وإدارة الصيانة");b.disabled=true;try{const {error}=await db.from("maintenance").update({status,updated_at:new Date().toISOString()}).eq("id",id).eq("branch_id",branchId);if(error)throw error;await maintenancePage(h)}catch(e){msg("mMsg",e.message)}finally{b.disabled=false}});
+ h.querySelectorAll("[data-maint-save]").forEach(b=>b.onclick=async()=>{const id=b.dataset.maintSave,select=h.querySelector('[data-maint-status="'+id+'"]'),status=select?.value;if(!can("maintenance.manage")||!canRead)return;b.disabled=true;try{const {error}=await db.from("maintenance").update({status,updated_at:new Date().toISOString()}).eq("id",id).eq("branch_id",branchId);if(error)throw error;await maintenancePage(h)}catch(e){alert(e.message)}finally{b.disabled=false}});
 }
 async function topupsPage(h){
  if(!can("topups.view")&&!can("topups.create"))throw Error("لا تملك صلاحية التعبئة");
