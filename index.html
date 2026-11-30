@@ -1253,6 +1253,8 @@ async function reportsPage(h){
   db.from("pos_returns").select("id,return_type,quantity,identifier,reason,refund_currency,refund_amount,status,created_at,settlement_type,deduction_amount,deduction_currency,exchange_credit_usd,cash_difference_amount,cash_difference_currency,exchange_sale_id,exchange_rate,product:products(name),sale:sales!pos_returns_sale_id_fkey(invoice_no),purchase:purchases(invoice_no),exchange_sale:sales!pos_returns_exchange_sale_id_fkey(invoice_no,total_usd)").eq("branch_id",branchId)
  ]);
  if(se)throw se;if(pe)throw pe;if(ee)throw ee;if(te)throw te;if(ce)throw ce;if(re)throw re;if(retError)throw retError;
+ const {data:maintenanceReportRows,error:maintenanceReportError}=await db.from("maintenance").select("id,maintenance_number,customer_name,total_price_usd,repair_only,created_at,maintenance_parts(quantity,line_cost_usd,product:products(name))").eq("branch_id",branchId);
+ if(maintenanceReportError)throw maintenanceReportError;
  const sales=s||[],purchases=p||[],expenses=e||[],topups=t||[],cash=ct||[],registers=regs||[],returns=ret||[];
  const saleIds=sales.map(x=>x.id);
  const {data:payments,error:payError}=saleIds.length?await db.from("sale_payments").select("*").in("sale_id",saleIds):{data:[],error:null};
@@ -1336,6 +1338,20 @@ async function reportsPage(h){
   '<button type="button" class="panel" data-report-detail="cash"><div class="muted">ربح التعبئة بالدولار</div><h2>$'+topupProfitUsd.toFixed(2)+'</h2><div class="muted">قبل المصاريف العامة، ولا يشمل ربح البضاعة</div></button></div></div>'+
   '<div class="panel" id="reportDetails"><div class="muted">اكبس على أي قسم لعرض التفاصيل.</div></div><div class="panel" id="reportInvoicePreview"><div class="muted">اختار رقم فاتورة لعرضها بدون تعديل.</div></div>'+
   '<div class="panel notice">إقفال الصندوق محسوب من المقبوضات الفعلية، التعبئة، المشتريات، المصاريف المعتمدة وحركات الصندوق والمرتجعات. ربح الأجهزة والإكسسوارات النهائي يحتاج حفظ كلفة القطعة وقت البيع؛ لذلك ما رح أعرض رقم ربح إجمالي مضلّل. المصاريف المعلّقة لا تُخصم قبل اعتمادها.</div>';
+  const maintenanceForDay=(maintenanceReportRows||[]).filter(x=>dateKey(x.created_at)===day);
+  const maintenanceRevenue=maintenanceForDay.reduce((n,x)=>n+Number(x.total_price_usd||0),0);
+  const maintenanceCost=maintenanceForDay.reduce((n,x)=>n+(x.maintenance_parts||[]).reduce((a,p)=>a+Number(p.line_cost_usd||0),0),0);
+  const maintenanceProfit=maintenanceForDay.reduce((n,x)=>{const c=(x.maintenance_parts||[]).reduce((a,p)=>a+Number(p.line_cost_usd||0),0);return n+(x.repair_only?Number(x.total_price_usd||0):Number(x.total_price_usd||0)-c)},0);
+  const maintenancePanel=document.createElement("div");maintenancePanel.className="panel";
+  const maintenanceTitle=document.createElement("h2");maintenanceTitle.textContent="تقرير الصيانة";
+  const maintenanceSummary=document.createElement("div");maintenanceSummary.className="grid";
+  maintenanceSummary.innerHTML='<div><div class="muted">عدد الطلبات</div><h3>'+maintenanceForDay.length+'</h3></div><div><div class="muted">إجمالي المبيع</div><h3>$'+maintenanceRevenue.toFixed(2)+'</h3></div><div><div class="muted">تكلفة القطع</div><h3>$'+maintenanceCost.toFixed(2)+'</h3></div><div><div class="muted">الربح</div><h3>$'+maintenanceProfit.toFixed(2)+'</h3></div>';
+  const maintenanceDetails=document.createElement("details");maintenanceDetails.style.marginTop="12px";
+  const maintenanceSummaryLabel=document.createElement("summary");maintenanceSummaryLabel.textContent="عرض تفاصيل طلبات الصيانة";maintenanceSummaryLabel.style.cursor="pointer";
+  const maintenanceTable=document.createElement("div");maintenanceTable.className="tablewrap";
+  const maintenanceRows=maintenanceForDay.map(x=>{const parts=x.maintenance_parts||[],cost=parts.reduce((n,p)=>n+Number(p.line_cost_usd||0),0),price=Number(x.total_price_usd||0),profit=x.repair_only?price:price-cost;return '<tr><td>#'+esc(String(x.maintenance_number||"—"))+'</td><td>'+esc(x.customer_name||"—")+'</td><td>'+(x.repair_only?"أجرة تصليح فقط":parts.map(p=>esc(p.product?.name||"قطعة")+" × "+Number(p.quantity||0)).join("، "))+'</td><td>$'+price.toFixed(2)+'</td><td>$'+cost.toFixed(2)+'</td><td>$'+profit.toFixed(2)+'</td></tr>'}).join("");
+  maintenanceTable.innerHTML='<table><thead><tr><th>رقم الصيانة</th><th>العميل</th><th>القطع / الخدمة</th><th>المبيع</th><th>الكلفة</th><th>الربح</th></tr></thead><tbody>'+(maintenanceRows||'<tr><td colspan="6">ما في طلبات صيانة بهيدا التاريخ</td></tr>')+'</tbody></table>';
+  maintenanceDetails.append(maintenanceSummaryLabel,maintenanceTable);maintenancePanel.append(maintenanceTitle,maintenanceSummary,maintenanceDetails);h.querySelector("#reportDetails")?.before(maintenancePanel);
   const returnsGrid=h.querySelector('[data-report-detail="cash"]')?.parentElement;
   if(returnsGrid){
    returnsGrid.insertAdjacentHTML("beforeend",'<button type="button" class="panel" data-report-detail="returns"><div class="muted">المرتجعات</div><h2>'+m.dr.length+' مرتجع</h2><div class="muted">اضغط لعرض التفاصيل</div></button>');
