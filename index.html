@@ -1536,7 +1536,7 @@ loadBranding();
   try{
    const price=Number(p.sell_price_usd||0);if(!Number.isFinite(price)||price<=0)throw Error("حدّد سعر بيع الهاتف بالدولار من المنتجات والمخزون أولاً");
    let identifier=p.units[0];
-   if(p.units.length>1){const answer=window.prompt("في أكتر من جهاز من "+p.name+". اكتب رقم IMEI للجهاز اللي عم ينباع:\n"+p.units.join("\n"));if(answer===null) return;identifier=answer.trim();if(!p.units.includes(identifier))throw Error("رقم IMEI مش موجود ضمن الأجهزة المتوفرة بهالفرع")}
+   if(p.units.length>1){const answer=window.prompt("في أكتر من جهاز من "+p.name+". اكتب رقم IMEI للجهاز اللي عم ينباع:\n"+p.units.join("\n"));if(answer===null){b.disabled=false;return}identifier=answer.trim();if(!p.units.includes(identifier))throw Error("رقم IMEI مش موجود ضمن الأجهزة المتوفرة بهالفرع")}
    const result=await call("create_pos_sale_allow_balance",{p_branch_id:branchId,p_customer_name:"",p_customer_phone:"",p_items:[{product_id:p.id,description:p.name,quantity:1,unit_price_usd:price,serial_number:identifier}],p_payments:[{currency:"USD",amount:price}],p_exchange_rate:rate>0?rate:1});
    msg("quickPhoneMsg","تم بيع "+p.name+" — IMEI: "+identifier+" — الفاتورة "+(result.invoice_no||"—")+" — $"+price.toFixed(2)+" وانسجّل المبلغ بالصندوق.",true);
    await quickPosPage(h);
