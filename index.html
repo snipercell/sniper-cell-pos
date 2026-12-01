@@ -594,11 +594,11 @@ async function quickPosPage(h){
   [2,3].forEach(amount=>topupTiles.push({provider,category:"dollars",amount,months:null,price:amount*100000,title:"تعبئة $"+amount}));
   [1,3,12].forEach(months=>topupTiles.push({provider,category:"months",amount:0,months,price:months*300000,title:months===12?"سنة":months+" أشهر"}));
  });
- let html="<div class=\\"panel\\"><h2>⚡ البيع السريع</h2><p class=\\"muted\\">التشريج والهواتف والصيانة من مكان واحد.</p></div>";
+ let html="<div class=\"panel\"><h2>⚡ البيع السريع</h2><p class=\"muted\">التشريج والهواتف والصيانة من مكان واحد.</p></div>";
  if(canTopups){
-  html+="<div class=\\"panel\\"><h2>📲 التشريج</h2><div style=\\"display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px\\">";
-  [["dollars","💵","دولارات"],["months","📅","أشهر"],["cards","🎟️","كروتي"]].forEach(([key,ico,label])=>{html+="<button type=\\"button\\" class=\\"quick-tile\\" data-topup-category=\\""+key+"\\" style=\\"min-height:112px;border:1px solid var(--line);border-radius:14px;background:var(--panel2);color:var(--txt);padding:12px;font-weight:850;font-size:17px\\">"+ico+"<br>"+label+"</button>"});
-  html+="</div><div id=\\"topupSubmenu\\" style=\\"margin-top:14px\\"></div><div id=\\"qtMsg\\" class=\\"msg\\"></div></div>";
+  html+="<div class=\"panel\"><h2>📲 التشريج</h2><div style=\"display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px\">";
+  [["dollars","💵","دولارات"],["months","📅","أشهر"],["cards","🎟️","كروتي"]].forEach(([key,ico,label])=>{html+="<button type=\"button\" class=\"quick-tile\" data-topup-category=\""+key+"\" style=\"min-height:112px;border:1px solid var(--line);border-radius:14px;background:var(--panel2);color:var(--txt);padding:12px;font-weight:850;font-size:17px\">"+ico+"<br>"+label+"</button>"});
+  html+="</div><div id=\"topupSubmenu\" style=\"margin-top:14px\"></div><div id=\"qtMsg\" class=\"msg\"></div></div>";
  }if(canPhones){html+="<div class=\"panel\"><h2>📱 الهواتف — دولار</h2><div style=\"display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px\">";if(phones.length){phones.forEach(p=>{html+="<button class=\"quick-tile\" data-qp=\""+esc(p.id)+"\" style=\"min-height:140px;border:1px solid var(--line);border-radius:14px;background:var(--panel2);color:var(--txt);padding:10px;font-weight:800\">"+(p.image_url?"<img src=\""+esc(p.image_url)+"\" style=\"width:100%;height:85px;object-fit:contain;background:white;border-radius:8px\">":"📱<br>")+esc(p.name)+"<br>$"+Number(p.sell_price_usd||0).toFixed(2)+"<small>"+p.units.length+" متوفر</small></button>"})}else{html+="<div class=\"notice\">ما في هواتف متوفرة. أضف الهاتف كصنف مع تتبّع IMEI.</div>"}html+="</div><div id=\"qpMsg\" class=\"msg\"></div></div>"}
  if(can("maintenance.create"))html+="<div class=\"panel\"><h2>🔧 الصيانة</h2><p class=\"muted\">استلام جهاز واختيار القطع من مخزون الصيانة.</p><button type=\"button\" class=\"btn\" id=\"quickOpenMaintenance\">＋ تسجيل طلب صيانة</button></div>";
  h.innerHTML=html;
