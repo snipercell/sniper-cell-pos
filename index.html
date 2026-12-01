@@ -222,7 +222,7 @@ html[data-theme="light"] #buyNewProduct.buy-new-product-modal-content{background
 </div></section>
 <div id="appView" class="layout hidden">
 <aside class="side"><div class="brand"><div class="mark">POS</div><div><b class="brand-name">نظام نقاط البيع</b><div class="muted" style="font-size:11px">نظام نقاط البيع</div></div></div>
-<button class="nav active" data-page="home">⌂ الرئيسية</button><button class="nav" data-page="sales">🛒 المبيعات</button><button class="nav" data-page="products">📦 المنتجات والمخزون</button><button class="nav" data-page="purchases">🧾 المشتريات</button><button class="nav" data-page="returns">↩️ المرتجعات</button><button class="nav" data-page="expenses">💵 المصاريف</button><button class="nav" data-page="cash">🏦 الصندوق</button><button class="nav" data-page="maintenance">🔧 الصيانة</button><button class="nav" data-page="topups">📱 التعبئة</button><button class="nav" data-page="reports">📊 التقارير</button><button class="nav" data-page="audit">🔒 سجلّ الرقابة</button><button class="nav" data-page="admin">👥 الفروع والمستخدمون</button><button class="nav" data-page="settings">⚙️ الإعدادات</button><div class="sidefoot">نسخة تجريبية — كل التغييرات على Testing فقط.</div></aside>
+<button class="nav active" data-page="home">⌂ الرئيسية</button><button class="nav" data-page="quickpos">⚡ البيع السريع</button><button class="nav" data-page="sales">🛒 المبيعات</button><button class="nav" data-page="products">📦 المنتجات والمخزون</button><button class="nav" data-page="purchases">🧾 المشتريات</button><button class="nav" data-page="returns">↩️ المرتجعات</button><button class="nav" data-page="expenses">💵 المصاريف</button><button class="nav" data-page="cash">🏦 الصندوق</button><button class="nav" data-page="maintenance">🔧 الصيانة</button><button class="nav" data-page="topups">📱 التعبئة</button><button class="nav" data-page="reports">📊 التقارير</button><button class="nav" data-page="audit">🔒 سجلّ الرقابة</button><button class="nav" data-page="admin">👥 الفروع والمستخدمون</button><button class="nav" data-page="settings">⚙️ الإعدادات</button><div class="sidefoot">نسخة تجريبية — كل التغييرات على Testing فقط.</div></aside>
 <main><div class="top"><div><div class="muted" style="font-size:12px">مساحة العمل</div><div class="title" id="pageTitle">الرئيسية</div></div><div class="topright"><span id="who" class="tag"></span><span id="branchSlot"></span><button class="btn ghost theme-toggle" id="themeToggle" type="button" aria-label="تغيير مظهر البرنامج">☀️ الوضع الفاتح</button><button class="btn ghost" id="logout">خروج</button></div></div>
 <div id="pageContent"></div></main></div>
 <script>
@@ -280,12 +280,12 @@ $("bootstrapForm").addEventListener("submit",async e=>{e.preventDefault();const 
 $("backLogin").onclick=()=>{$("reqForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("showReq").classList.remove("hidden")};
 $("reqForm").addEventListener("submit",async e=>{e.preventDefault();try{const r=await fetch(SUPABASE_URL+"/functions/v1/request-account",{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY},body:JSON.stringify({full_name:$("reqName").value.trim(),username:$("reqUser").value.trim(),email:$("reqEmail").value.trim()})});const d=await r.json();if(!r.ok)throw Error(d.error);msg("reqMsg",d.message||"تم إرسال الطلب للمراجعة",true);$("reqForm").reset()}catch(x){msg("reqMsg",x.message)}});
 $("logout").onclick=async()=>{await db.auth.signOut();location.reload()};
-const pagePermissions={sales:["sales.create"],products:["products.view","products.manage"],purchases:["purchases.view","purchases.create"],returns:["returns.view","returns.create","returns.approve"],expenses:["expenses.view","expenses.create","expenses.review"],cash:["cash.view","cash.create"],maintenance:["maintenance.view","maintenance.create","maintenance.manage"],topups:["topups.view","topups.create"],reports:["reports.view"],admin:["branches.manage","users.manage"],settings:["settings.manage"]};
+const pagePermissions={quickpos:["sales.create","topups.create"],sales:["sales.create"],products:["products.view","products.manage"],purchases:["purchases.view","purchases.create"],returns:["returns.view","returns.create","returns.approve"],expenses:["expenses.view","expenses.create","expenses.review"],cash:["cash.view","cash.create"],maintenance:["maintenance.view","maintenance.create","maintenance.manage"],topups:["topups.view","topups.create"],reports:["reports.view"],admin:["branches.manage","users.manage"],settings:["settings.manage"]};
 function pageAllowed(p){if(p==="audit")return can("audit.view");const required=pagePermissions[p];return !required||required.some(can)}
 function syncNavigation(){document.querySelectorAll(".nav").forEach(b=>{b.classList.toggle("hidden",!pageAllowed(b.dataset.page));b.onclick=()=>renderPage(b.dataset.page)})}
 syncNavigation();
-async function renderPage(p){if(!pageAllowed(p)){p="home";}page=p;syncNavigation();document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===p));const names={home:"الرئيسية",sales:"المبيعات",products:"المنتجات والمخزون",purchases:"المشتريات",returns:"المرتجعات",expenses:"المصاريف",cash:"الصندوق",maintenance:"الصيانة",topups:"التعبئة",reports:"التقارير",audit:"سجلّ الرقابة السري",admin:"الفروع والمستخدمون",settings:"الإعدادات"};$("pageTitle").textContent=names[p];const host=$("pageContent");host.innerHTML='<div class="panel">جارٍ تحميل البيانات...</div>';
- try{if(p==="home")await home(host);else if(p==="admin")await admin(host);else if(p==="products")await productPage(host);else if(p==="sales")await salesPage(host);else if(p==="expenses")await expensesPage(host);else if(p==="cash")await cashPage(host);else if(p==="maintenance")await maintenancePage(host);else if(p==="topups")await topupsPage(host);else if(p==="purchases")await purchasesPage(host);else if(p==="returns")await returnsPage(host);else if(p==="reports")await reportsPage(host);else if(p==="audit")await auditPage(host);else if(p==="settings")await settingsPage(host)}catch(e){host.innerHTML='<div class="panel notice">'+esc(e.message)+'</div>'}}
+async function renderPage(p){if(!pageAllowed(p)){p="home";}page=p;syncNavigation();document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===p));const names={home:"الرئيسية",quickpos:"البيع السريع",sales:"المبيعات",products:"المنتجات والمخزون",purchases:"المشتريات",returns:"المرتجعات",expenses:"المصاريف",cash:"الصندوق",maintenance:"الصيانة",topups:"التعبئة",reports:"التقارير",audit:"سجلّ الرقابة السري",admin:"الفروع والمستخدمون",settings:"الإعدادات"};$("pageTitle").textContent=names[p];const host=$("pageContent");host.innerHTML='<div class="panel">جارٍ تحميل البيانات...</div>';
+ try{if(p==="home")await home(host);else if(p==="quickpos")await quickPosPage(host);else if(p==="admin")await admin(host);else if(p==="products")await productPage(host);else if(p==="sales")await salesPage(host);else if(p==="expenses")await expensesPage(host);else if(p==="cash")await cashPage(host);else if(p==="maintenance")await maintenancePage(host);else if(p==="topups")await topupsPage(host);else if(p==="purchases")await purchasesPage(host);else if(p==="returns")await returnsPage(host);else if(p==="reports")await reportsPage(host);else if(p==="audit")await auditPage(host);else if(p==="settings")await settingsPage(host)}catch(e){host.innerHTML='<div class="panel notice">'+esc(e.message)+'</div>'}}
 async function scanBarcode(onDetected,messageId){
  let overlay=null,reader=null,controls=null,active=true,video=null,detector=null,ocrWorker=null,ocrPromise=null,ocrBusy=false,ocrTimer=null;
  const stop=()=>{active=false;if(ocrTimer)clearInterval(ocrTimer);ocrTimer=null;try{controls?.stop?.()}catch(e){}controls=null;try{reader?.reset?.()}catch(e){}try{ocrWorker?.terminate?.()}catch(e){}ocrWorker=null;if(overlay)overlay.remove()};
@@ -582,6 +582,968 @@ async function productPage(h){
   }catch(e){msg("pMsg",e.message)}finally{b.disabled=false}
  };
 }
+async function quickPosPage(h){
+ const canPhones=can("sales.create"),canTopups=can("topups.create");
+ if(!canPhones&&!canTopups)throw Error("لا تملك صلاحية البيع السريع");
+ if(!branchId)throw Error("اختار فرعاً أولاً");
+ const [stockRes,unitsRes,fxRes]=await Promise.all([
+  canPhones?db.from("branch_stock").select("quantity,product:products(id,name,tracking_type,sell_price_usd,image_url)").eq("branch_id",branchId):Promise.resolve({data:[],error:null}),
+  canPhones?db.from("product_units").select("product_id,identifier").eq("branch_id",branchId).eq("status","available"):Promise.resolve({data:[],error:null}),
+  canTopups?db.from("app_fx_rate").select("lbp_per_usd").eq("singleton",true).maybeSingle():Promise.resolve({data:null,error:null})
+ ]);
+ if(stockRes.error)throw stockRes.error;if(unitsRes.error)throw unitsRes.error;if(fxRes.error)throw fxRes.error;
+ const unitsByProduct=new Map();(unitsRes.data||[]).forEach(u=>{if(!unitsByProduct.has(u.product_id))unitsByProduct.set(u.product_id,[]);unitsByProduct.get(u.product_id).push(u.identifier)});
+ const phones=(stockRes.data||[]).filter(x=>x.product&&x.product.tracking_type==="imei"&&(unitsByProduct.get(x.product.id)||[]).length>0).map(x=>({...x.product,units:unitsByProduct.get(x.product.id)||[]}));
+ const rate=Number(fxRes.data?.lbp_per_usd||0);
+ const topupTiles=[
+  ...["Alfa","Touch"].flatMap(provider=>[2,3].map(amount=>({provider,category:"dollars",amount,price:amount*100000,title:provider+" · تعبئة $"+amount,sub:"تُسجّل بالليرة اللبنانية"}))),
+  ...["Alfa","Touch"].flatMap(provider=>[1,3,12].map(months=>({provider,category:"months",months,amount:0,price:months*300000,title:provider+" · "+(months===12?"سنة":months+" "+(months===1?"شهر":"أشهر")),sub:"تُسجّل بالليرة اللبنانية"})))
+ ];
+ h.innerHTML='<style>'+
+ '.quick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}'+
+ '.quick-tile{min-height:155px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,var(--panel2),var(--panel));color:var(--txt);padding:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;box-shadow:0 7px 18px rgba(0,0,0,.12);font-weight:800}'+
+ '.quick-tile:active{transform:scale(.97)}.quick-tile img{width:100%;height:88px;object-fit:contain;border-radius:10px;background:#fff}.quick-emoji{font-size:42px;line-height:1.2}.quick-tile small{font-size:12px;color:var(--muted);font-weight:600}.quick-tile:disabled{opacity:.55}'+
+ '@media(max-width:430px){.quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.quick-tile{min-height:145px}}'+
+ '</style><div class="panel"><div class="sectionhead"><h2>⚡ البيع السريع</h2><span class="tag">كبسة واحدة = بيع مباشر</span></div><p class="muted">التشريج بالليرة اللبنانية، والهواتف بالدولار الأميركي. كل عملية تُسجّل فوراً.</p></div>'+
+ (canTopups?'<div class="panel"><div class="sectionhead"><h2>📱 التشريج — ليرة لبنانية</h2><span class="tag">LBP</span></div><div class="quick-grid" id="quickTopups">'+topupTiles.map((x,i)=>'<button class="quick-tile" type="button" data-quick-topup="'+i+'"><span class="quick-emoji">📲</span><span>'+esc(x.title)+'</span><b>'+Number(x.price).toLocaleString("en-US")+' ل.ل</b><small>'+esc(x.sub)+'</small></button>').join("")+'</div><div id="quickTopupMsg" class="msg"></div></div>':'')+
+ (canPhones?'<div class="panel"><div class="sectionhead"><h2>📱 بيع الهواتف — دولار</h2><span class="tag">USD</span></div><div class="quick-grid" id="quickPhones">'+(phones.length?phones.map(p=>'<button class="quick-tile" type="button" data-quick-phone="'+esc(p.id)+'">'+(p.image_url?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'">':'<span class="quick-emoji">📱</span>')+'<span>'+esc(p.name)+'</span><b>
+ if(!can("sales.create"))throw Error("لا تملك صلاحية إنشاء المبيعات");
+ if(!branchId)throw Error("أنشئ فرعاً أولاً");
+ const [{data:st,error},{data:fx,error:fe},{data:units,error:ue}]=await Promise.all([
+  db.from("branch_stock").select("quantity,product:products(id,name,barcode,tracking_type,sell_price_usd,image_url)").eq("branch_id",branchId),
+  db.from("app_fx_rate").select("lbp_per_usd").eq("singleton",true).maybeSingle(),
+  db.from("product_units").select("product_id,identifier,identifier_type").eq("branch_id",branchId).eq("status","available")
+ ]);
+ if(error)throw error;if(fe)throw fe;if(ue)throw ue;
+ const unitCounts=new Map();(units||[]).forEach(u=>unitCounts.set(u.product_id,(unitCounts.get(u.product_id)||0)+1));const available=(st||[]).filter(x=>x.product&&(["imei","serial"].includes(x.product.tracking_type)?(unitCounts.get(x.product.id)||0)>0:Number(x.quantity)>0)).map(x=>({...x,availableQuantity:["imei","serial"].includes(x.product.tracking_type)?(unitCounts.get(x.product.id)||0):Number(x.quantity)}));
+ h.innerHTML='<div class="panel sale-entry-panel"><h2>فاتورة بيع</h2><div class="formgrid"><div><label>العميل</label><input id="sCustomer"></div><div><label>هاتف العميل</label><input id="sPhone"></div><div><label>الصنف</label><input id="sProduct" autocomplete="off" placeholder="اكتب اسم الصنف..." aria-autocomplete="list" aria-controls="saleProductSuggestions"><div id="saleProductSuggestions" class="sale-product-suggestions hidden" role="listbox"></div></div><div><label>باركود المنتج</label><div class="actions"><input id="sBarcode" autocomplete="off" placeholder="امسح أو أدخل الباركود"><button class="btn ghost" id="scanSaleBarcode" type="button">📷 مسح</button></div></div><div class="field full"><label>التعرّف على الصنف بالصورة</label><div class="actions"><input id="salePhotoMatch" type="file" accept="image/*" capture="environment"><button class="btn ghost" id="matchSalePhoto" type="button">🔎 تعرّف على الصنف</button></div><div id="salePhotoMsg" class="msg">صوّر المنتج أو اختر صورته؛ سنبحث بين أصناف الفرع المحفوظة.</div><div id="salePhotoResults" class="grid"></div></div><div><label>الكمية</label><input id="sQty" type="number" min="1" step="1" placeholder="اكتب الكمية"></div><div><label>سعر البيع $</label><input id="sPrice" type="number" step=".01" min="0"></div><div><label>IMEI / Serial (للأجهزة المتتبّعة)</label><input id="sSerial" autocomplete="off" list="availableUnitIds"><button class="btn ghost" id="scanSaleIMEI" type="button">📷 مسح IMEI</button><datalist id="availableUnitIds">'+(units||[]).map(u=>'<option value="'+esc(u.identifier)+'"></option>').join("")+'</datalist></div></div><div class="actions"><button class="btn add-to-invoice" id="addItem" type="button">＋ إضافة للفاتورة</button></div><div id="cart"></div><div class="formgrid"><div><label>الدفع بالدولار $</label><input id="payUsd" type="number" min="0" step=".01" placeholder="اكتب المبلغ بالدولار"></div><div><label>الدفع بالليرة LBP (بالآلاف)</label><input id="payLbp" type="number" min="0" step="1" placeholder="اكتب المبلغ بالليرة (بالآلاف) مثلاً 100"></div></div><div id="paymentSummary" class="notice" style="margin:10px 0;font-weight:700">المتبقي على الزبون: $0.00 — 0 ل.ل.</div><button class="btn green" id="finishSale" type="button">حفظ وإتمام البيع</button><div id="sMsg" class="msg"></div></div><div class="panel sale-history-panel"><details class="sale-history-compact"><summary><span>سجل فواتير المبيعات</span><small>اضغط لعرض الفواتير والتفاصيل</small></summary><div class="sale-history-content"><label>بحث برقم الفاتورة أو اسم العميل</label><input id="saleInvoiceSearch" placeholder="INV-000001"><div id="saleHistory" class="tablewrap"></div></div></details></div>';
+ let cart=[];
+ let saleHistoryRows=[];
+ const renderSaleHistory=()=>{
+  const term=String($("saleInvoiceSearch").value||"").trim().toLowerCase();
+  const rows=saleHistoryRows.filter(x=>String(x.invoice_no||"").toLowerCase().includes(term)||String(x.customer_name||"").toLowerCase().includes(term));
+  const table=document.createElement("table");
+  table.innerHTML="<thead><tr><th>رقم الفاتورة</th><th>العميل</th><th>الإجمالي</th><th>التاريخ</th></tr></thead><tbody></tbody>";
+  const body=table.querySelector("tbody");
+  rows.forEach(x=>{const tr=document.createElement("tr");[x.invoice_no||"",x.customer_name||"—","$"+Number(x.total_usd||0).toFixed(2),new Date(x.created_at).toLocaleString("ar-LB")].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});body.appendChild(tr)});
+  $("saleHistory").innerHTML="";if(rows.length)$("saleHistory").appendChild(table);else $("saleHistory").textContent="ما لقينا فواتير مطابقة.";
+ };
+ const loadSaleHistory=async()=>{
+  const {data,error}=await db.from("sales").select("invoice_no,customer_name,total_usd,created_at").eq("branch_id",branchId).eq("status","completed").order("created_at",{ascending:false}).limit(200);
+  if(error)throw error;saleHistoryRows=data||[];renderSaleHistory();
+ };
+ $("saleInvoiceSearch").addEventListener("input",renderSaleHistory);
+ await loadSaleHistory();
+ const updatePaymentSummary=(includeDraft=true)=>{
+  const rate=Number(fx?.lbp_per_usd||0),usd=Math.max(0,Number($("payUsd").value)||0),lbp=Math.max(0,Number($("payLbp").value)||0)*1000,el=$("paymentSummary");
+  if(!el)return;
+  let total=cart.reduce((sum,x)=>sum+x.quantity*x.unit_price_usd,0);
+  if(includeDraft){
+   const selected=getSelectedSaleRow(),qty=Number($("sQty").value),price=Number($("sPrice").value);
+   if(selected&&Number.isInteger(qty)&&qty>0&&Number.isFinite(price)&&price>=0)total+=qty*price;
+  }
+  const money=n=>Math.round(n).toLocaleString("en-US"),usdFmt=n=>"$"+n.toFixed(2);
+  const prefix=includeDraft?"الحساب المتوقع قبل إضافة الصنف: ":"إجمالي الفاتورة: ";
+  if(!Number.isFinite(rate)||rate<=0){el.textContent=prefix+usdFmt(total)+" — اعتمد سعر الصرف من الإعدادات لاحتساب الليرة.";return}
+  if(total<=0){el.textContent="اختار صنف وحدّد الكمية والسعر ليظهر حساب المبيع.";return}
+  const neededLbp=Math.ceil(Math.max(0,total-usd)*rate),diffLbp=neededLbp-lbp;
+  let status="";
+  if(usd>=total){const changeUsd=usd-total;status=changeUsd>0.000001?"رجّع للزبون: "+usdFmt(changeUsd):"الحساب مسدّد بالكامل.";el.style.color="var(--success,#16834a)"}
+  else if(diffLbp>0){status="المتبقي على الزبون: "+usdFmt(diffLbp/rate)+" = "+money(diffLbp)+" ل.ل.";el.style.color="var(--danger,#c0392b)"}
+  else if(diffLbp<0){status="الحساب مسدّد. رجّع للزبون: "+money(-diffLbp)+" ل.ل.";el.style.color="var(--success,#16834a)"}
+  else{status="الحساب مسدّد بالكامل.";el.style.color="var(--success,#16834a)"}
+  el.innerHTML=prefix+"<b>"+usdFmt(total)+"</b><br>"+status;
+ };
+ const redraw=()=>{
+  const total=cart.reduce((a,x)=>a+x.quantity*x.unit_price_usd,0);
+  $("cart").innerHTML='<p>عدد الأصناف: '+cart.length+' | الإجمالي: $'+total.toFixed(2)+'</p>'+cart.map((x,i)=>'<div class="notice" style="margin:6px 0;display:flex;justify-content:space-between;gap:10px"><span>'+esc(x.description)+' × '+x.quantity+' = $'+(x.quantity*x.unit_price_usd).toFixed(2)+(x.serial_number?' — '+esc(x.serial_number):"")+'</span><button class="btn red" type="button" data-remove-sale="'+i+'">حذف</button></div>').join("");
+  $("cart").querySelectorAll("[data-remove-sale]").forEach(b=>b.onclick=()=>{cart.splice(Number(b.dataset.removeSale),1);redraw()});updatePaymentSummary(false);
+ };
+ const getSelectedSaleRow=()=>{const term=String($("sProduct").value||"").trim().toLocaleLowerCase("ar");return term?available.find(x=>String(x.product.name||"").trim().toLocaleLowerCase("ar")===term)||null:null};
+ const suggestions=$("saleProductSuggestions");
+ const hideSaleSuggestions=()=>suggestions.classList.add("hidden");
+ const renderSaleSuggestions=(query="")=>{const term=String(query||"").trim().toLocaleLowerCase("ar");const matches=available.filter(x=>!term||String(x.product.name||"").toLocaleLowerCase("ar").includes(term)).slice(0,10);suggestions.innerHTML=matches.length?matches.map(x=>'<button type="button" class="sale-product-option" role="option" data-sale-product="'+esc(x.product.id)+'"><span>'+esc(x.product.name)+'</span><small>متوفر: '+x.availableQuantity+'</small></button>').join(""):'<div class="sale-product-empty">ما في صنف مطابق</div>';suggestions.classList.remove("hidden");suggestions.querySelectorAll("[data-sale-product]").forEach(b=>{b.addEventListener("mousedown",e=>e.preventDefault());b.addEventListener("click",()=>{const row=available.find(x=>String(x.product.id)===b.dataset.saleProduct);if(!row)return;$("sProduct").value=row.product.name;hideSaleSuggestions();applySaleProduct();$("sQty").focus()})})};
+ const applySaleProduct=()=>{const row=getSelectedSaleRow(),p=row?.product;$("sPrice").value=p?(p.sell_price_usd||0):"";$("sSerial").value="";$("sSerial").required=!!p&&["imei","serial"].includes(p.tracking_type||"");$("sBarcode").value=p?(p.barcode||""):"";updatePaymentSummary(true);if($("sProduct").value.trim()&&!row)msg("sMsg","اختار الصنف من لائحة الاقتراحات ليتم تحميل بياناته.");else if(row)msg("sMsg","تم اختيار "+p.name,true)};
+ ["payUsd","payLbp","sQty","sPrice"].forEach(id=>$(id).addEventListener("input",()=>updatePaymentSummary(true)));
+ $("sProduct").addEventListener("focus",()=>renderSaleSuggestions($("sProduct").value));
+ $("sProduct").addEventListener("input",()=>{const row=getSelectedSaleRow();renderSaleSuggestions($("sProduct").value);if(row){applySaleProduct();hideSaleSuggestions()}else{$("sPrice").value="";$("sSerial").required=false;updatePaymentSummary(true)}});
+ $("sProduct").addEventListener("change",()=>{applySaleProduct();if(getSelectedSaleRow())hideSaleSuggestions()});
+ $("sProduct").addEventListener("keydown",e=>{if(e.key==="Escape")hideSaleSuggestions();if(e.key==="Enter"){const first=suggestions.querySelector("[data-sale-product]");if(first&&!getSelectedSaleRow()){e.preventDefault();first.click()}else if(getSelectedSaleRow())hideSaleSuggestions()}});
+ document.addEventListener("click",e=>{if(!suggestions.contains(e.target)&&e.target!==$("sProduct"))hideSaleSuggestions()});
+ $("sPrice").value="";$("sBarcode").value="";$("sSerial").value="";
+ updatePaymentSummary(false);
+ $("scanSaleIMEI").onclick=()=>scanBarcode(code=>$("sSerial").value=code,"sMsg");
+ $("sBarcode").onchange=()=>{const code=$("sBarcode").value.trim();const match=available.find(x=>String(x.product.barcode||"").trim().toLowerCase()===code.toLowerCase());if(!match)return msg("sMsg","لم يتم العثور على منتج بهذا الباركود في الفرع الحالي");$("sProduct").value=match.product.name;$("sProduct").dispatchEvent(new Event("change"));msg("sMsg","تم اختيار المنتج بالباركود",true)};
+ $("scanSaleBarcode").onclick=()=>scanBarcode(code=>{$("sBarcode").value=code;$("sBarcode").dispatchEvent(new Event("change"))},"sMsg");
+ const salePhotoFeatures=async source=>{const img=new Image();let url=null;try{let src;if(typeof source==="string"){src=source;if(!source.startsWith("data:"))img.crossOrigin="anonymous"}else{url=URL.createObjectURL(source);src=url}await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error("تعذّر فتح صورة الصنف المحفوظة"));img.src=src});const c=document.createElement("canvas");c.width=32;c.height=32;const x=c.getContext("2d",{willReadFrequently:true});x.fillStyle="#fff";x.fillRect(0,0,32,32);const side=Math.min(img.naturalWidth,img.naturalHeight),sx=(img.naturalWidth-side)/2,sy=(img.naturalHeight-side)/2;x.drawImage(img,sx,sy,side,side,0,0,32,32);const d=x.getImageData(0,0,32,32).data,hist=new Array(48).fill(0),gray=[];for(let i=0;i<d.length;i+=4){hist[Math.min(15,Math.floor(d[i]/16))]++;hist[16+Math.min(15,Math.floor(d[i+1]/16))]++;hist[32+Math.min(15,Math.floor(d[i+2]/16))]++;gray.push(.299*d[i]+.587*d[i+1]+.114*d[i+2])}for(let k=0;k<3;k++){let sum=0;for(let j=0;j<16;j++)sum+=hist[k*16+j];for(let j=0;j<16;j++)hist[k*16+j]/=sum||1}let bits="";for(let y=0;y<8;y++)for(let xx=0;xx<8;xx++)bits+=gray[y*32+xx]>gray[y*32+xx+1]?"1":"0";return{hist,bits}}finally{if(url)URL.revokeObjectURL(url)}};
+ const compareSaleFeatures=(a,b)=>{let distance=0;for(let i=0;i<a.hist.length;i++)distance+=Math.abs(a.hist[i]-b.hist[i]);const color=1-distance/6;let same=0;for(let i=0;i<64;i++)if(a.bits[i]===b.bits[i])same++;return Math.max(0,Math.min(1,.65*color+.35*(same/64)))};
+ const chooseSalePhotoProduct=product=>{const row=available.find(x=>x.product.id===product.id);if(!row)return;$("sProduct").value=row.product.name;$("sProduct").dispatchEvent(new Event("change"));msg("salePhotoMsg","تم اختيار الصنف: "+product.name,true);$("salePhotoResults").innerHTML=""};
+ $("matchSalePhoto").onclick=async()=>{const b=$("matchSalePhoto"),file=$("salePhotoMatch").files?.[0];b.disabled=true;$("salePhotoResults").innerHTML="";try{if(!file)throw Error("اختار صورة الصنف أولاً");msg("salePhotoMsg","عم نقارن الصورة مع صور الأصناف المحفوظة...");const query=await salePhotoFeatures(file),ranked=[];for(const row of available){const p=row.product;if(!p?.image_url)continue;try{const ref=await salePhotoFeatures(p.image_url);ranked.push({id:p.id,name:p.name,score:compareSaleFeatures(query,ref),image:p.image_url})}catch(_){}}ranked.sort((a,b)=>b.score-a.score);if(!ranked.length)throw Error("ما في صور محفوظة لأصناف متوفرة بهذا الفرع. أضف صور الأصناف بالمشتريات أولاً.");const best=ranked[0],gap=best.score-(ranked[1]?.score||0);if(best.score>=.88&&(ranked.length===1||gap>=.04)){chooseSalePhotoProduct(best);return}const top=ranked.slice(0,5);$("salePhotoResults").innerHTML=top.map((p,i)=>'<div class="notice" style="display:flex;align-items:center;gap:10px;margin:6px 0"><img src="'+esc(p.image)+'" alt="" style="width:64px;height:64px;object-fit:contain;border-radius:8px;background:#fff"><div style="flex:1"><strong>'+esc(p.name)+'</strong><div class="muted">تشابه تقريبي '+Math.round(p.score*100)+'%</div></div><button class="btn ghost" type="button" data-photo-product="'+esc(p.id)+'">اختيار</button></div>').join("");$("salePhotoResults").querySelectorAll("[data-photo-product]").forEach(btn=>btn.onclick=()=>{const p=top.find(x=>x.id===btn.dataset.photoProduct);if(p)chooseSalePhotoProduct(p)});msg("salePhotoMsg","ما في تطابق أكيد؛ عرضتلك أقرب "+top.length+" أصناف من صور المخزون. اختار الصنف الصحيح من النتائج.");}catch(e){msg("salePhotoMsg",e?.message||"تعذّر التعرّف على الصورة")}finally{b.disabled=false}};
+ 
+ $("addItem").onclick=()=>{
+  const row=getSelectedSaleRow(),p=row?.product;if(!row)return msg("sMsg","اكتب اسم الصنف واختاره من الاقتراحات الموجودة");
+  const quantity=Number($("sQty").value),price=Number($("sPrice").value),track=p.tracking_type,serial=$("sSerial").value.trim();
+  if(!Number.isInteger(quantity)||quantity<=0||quantity>Number(row.availableQuantity))return msg("sMsg","الكمية غير صالحة أو أكبر من المخزون");
+  if(!Number.isFinite(price)||price<0)return msg("sMsg","سعر البيع غير صالح");
+  if(["imei","serial"].includes(track)&&(!serial||quantity!==1))return msg("sMsg","لهذا الصنف أدخل IMEI/Serial واحداً لكل قطعة");if(["imei","serial"].includes(track)&&!units.some(u=>u.product_id===p.id&&u.identifier.toLowerCase()===serial.toLowerCase()))return msg("sMsg","رقم IMEI/Serial غير موجود ضمن القطع المتوفرة لهذا الصنف والفرع");
+  if(serial&&cart.some(x=>x.serial_number===serial))return msg("sMsg","رقم IMEI/Serial مكرر في الفاتورة");
+  cart.push({product_id:p.id,description:p.name,quantity,unit_price_usd:price,...(serial?{serial_number:serial}:{})});
+  $("sSerial").value="";$("sQty").value="";redraw();msg("sMsg","تمت إضافة الصنف",true);
+ };
+ $("finishSale").onclick=async()=>{
+  const b=$("finishSale");b.disabled=true;
+  try{
+   const rate=Number(fx?.lbp_per_usd||0),total=cart.reduce((a,x)=>a+x.quantity*x.unit_price_usd,0),usd=Number($("payUsd").value),lbp=Number($("payLbp").value)*1000;
+   if(!cart.length)throw Error("أضف صنفاً");
+   if(!Number.isFinite(rate)||rate<=0)throw Error("اعتمد سعر الصرف من الإعدادات أولاً");
+   if(!Number.isFinite(usd)||!Number.isFinite(lbp)||usd<0||lbp<0)throw Error("مبلغ الدفع غير صالح");
+   const paid=usd+lbp/rate,due=Math.max(0,total-paid),change=Math.max(0,paid-total);
+   if(due>0.000001){
+    const dueLbp=Math.round(due*rate).toLocaleString("en-US");
+    const accepted=window.confirm("تنبيه: بعد الدفع، بقي على الزبون "+"$"+due.toFixed(2)+" (حوالي "+dueLbp+" ل.ل.).\n\nهل تريد حفظ الفاتورة وتسجيل المبلغ المتبقي على الزبون؟\n\nموافق = حفظ وإتمام البيع\nإلغاء = الرجوع من دون حفظ");
+    if(!accepted)return;
+   }
+   const payments=[];if(usd>0)payments.push({currency:"USD",amount:usd});if(lbp>0)payments.push({currency:"LBP",amount:lbp});
+   const result=await call("create_pos_sale_allow_balance",{p_branch_id:branchId,p_customer_name:$("sCustomer").value.trim(),p_customer_phone:$("sPhone").value.trim(),p_items:cart,p_payments:payments,p_exchange_rate:rate});
+   const dueMsg=Number(result.due_usd)>0.000001?" — المتبقي على الزبون $"+Number(result.due_usd).toFixed(2):" — الباقي للزبون $"+Number(result.change_usd_equivalent).toFixed(2);
+   msg("sMsg","تم حفظ الفاتورة رقم "+(result.invoice_no||"—")+". الإجمالي $"+Number(result.total_usd).toFixed(2)+dueMsg,true);
+   await salesPage(h);
+  }catch(e){msg("sMsg",e.message)}finally{b.disabled=false}
+ };
+}
+
+async function returnsPage(h){
+ if(!branchId)throw Error("اختار فرعاً أولاً");
+ if(!can("returns.view")&&!can("returns.create")&&!can("returns.approve"))throw Error("لا تملك صلاحية المرتجعات");
+ const [salesRes,purchasesRes,historyRes]=await Promise.all([
+  can("sales.view")?db.from("sales").select("id,invoice_no,customer_name,created_at").eq("branch_id",branchId).eq("status","completed").order("created_at",{ascending:false}).limit(100):Promise.resolve({data:[],error:null}),
+  can("purchases.view")?db.from("purchases").select("id,invoice_no,total_usd,created_at").eq("branch_id",branchId).order("created_at",{ascending:false}).limit(100):Promise.resolve({data:[],error:null}),
+  db.from("pos_returns").select("id,return_type,quantity,identifier,reason,refund_currency,refund_amount,status,created_at,settlement_type,deduction_amount,deduction_currency,exchange_credit_usd,cash_difference_amount,cash_difference_currency,exchange_sale_id,product:products(name),sale:sales!pos_returns_sale_id_fkey(invoice_no),purchase:purchases(invoice_no),exchange_sale:sales!pos_returns_exchange_sale_id_fkey(invoice_no,total_usd),recorded:profiles!pos_returns_recorded_by_fkey(full_name,username)").eq("branch_id",branchId).order("created_at",{ascending:false}).limit(100)
+ ]);
+ if(salesRes.error)throw salesRes.error;if(purchasesRes.error)throw purchasesRes.error;if(historyRes.error)throw historyRes.error;
+ const sales=salesRes.data||[],purchases=purchasesRes.data||[],history=historyRes.data||[];
+ let stockRows=[],fxRow=null,availableUnits=[];
+ if(can("returns.create")&&can("sales.create")){
+  const [stockRes,fxRes,unitRes]=await Promise.all([
+   db.from("branch_stock").select("quantity,product:products(id,name,barcode,tracking_type,sell_price_usd,active)").eq("branch_id",branchId),
+   db.from("app_fx_rate").select("lbp_per_usd").eq("singleton",true).maybeSingle(),
+   db.from("product_units").select("product_id,identifier,identifier_type").eq("branch_id",branchId).eq("status","available")
+  ]);
+  if(stockRes.error)throw stockRes.error;if(fxRes.error)throw fxRes.error;if(unitRes.error)throw unitRes.error;
+  stockRows=stockRes.data||[];fxRow=fxRes.data;availableUnits=unitRes.data||[];
+ }
+ const availableUnitMap=new Map();availableUnits.forEach(u=>{const a=availableUnitMap.get(u.product_id)||[];a.push(u);availableUnitMap.set(u.product_id,a)});
+ const exchangeProducts=stockRows.filter(x=>x.product?.active&&(["imei","serial"].includes(x.product.tracking_type)?(availableUnitMap.get(x.product.id)||[]).length>0:Number(x.quantity)>0)).map(x=>({...x,availableQuantity:["imei","serial"].includes(x.product.tracking_type)?(availableUnitMap.get(x.product.id)||[]).length:Number(x.quantity)}));
+ const statusLabel={pending:"بانتظار موافقة المدير",approved:"تم الاعتماد",rejected:"مرفوض"};
+ h.innerHTML=(can("returns.create")?'<div class="panel"><h2>طلب مرتجع جديد</h2><div class="formgrid"><div><label>نوع المرتجع</label><select id="retType"><option value="sale">مرتجع مبيعات — من الزبون</option><option value="purchase">مرتجع مشتريات — إلى المورد</option></select></div><div id="retInvoiceWrap"><label>الفاتورة الأصلية</label><select id="retInvoice"><option value="">اختار الفاتورة</option></select></div><div class="field full" id="retSaleFinder"><label id="retFinderTitle">فتّش عن الصنف من دون معرفة تاريخ الفاتورة</label><div class="actions"><input id="retCode" placeholder="باركود / IMEI / Serial أو اسم الصنف" autocomplete="off"><button class="btn ghost" id="scanRetCode" type="button">📷 مسح بالكاميرا</button><button class="btn" id="findRetCode" type="button">بحث</button></div><div class="ret-photo-search-row"><div class="ret-photo-search-option"><label>ابحث بصورة الصنف</label><div class="actions"><input id="retPhoto" type="file" accept="image/*" capture="environment"><button class="btn ghost" id="matchRetPhoto" type="button">🔎 مطابقة صورة الصنف</button></div><div id="retPhotoResults"></div></div><div class="ret-photo-search-option"><label>أو ابحث بصورة فاتورة المشتريات</label><div class="actions"><input id="retInvoicePhotoSearch" type="file" accept="image/*" capture="environment"><button class="btn ghost" id="matchRetInvoicePhoto" type="button">🧾 مطابقة صورة الفاتورة</button></div><div id="retInvoicePhotoResults"></div></div></div><div id="retSearchMsg" class="msg"></div></div><div class="field full"><label>الصنف / فاتورة البيع المطابقة</label><select id="retItem"><option value="">اختار الصنف</option></select><div class="muted" id="retSourceHint">اختار الفاتورة والصنف.</div></div><div><label>الكمية المرتجعة</label><input id="retQty" type="number" min=".01" step=".01" placeholder="اكتب الكمية المرتجعة"></div><div><label>IMEI / Serial (للأجهزة)</label><div class="actions"><input id="retIdentifier" placeholder="أدخل أو امسح رقم الجهاز المرتجع"><button class="btn ghost" id="scanRetIdentifier" type="button">📷 مسح</button></div><div class="muted">إذا ما كان الرقم مسجّلاً وقت البيع أو الشراء، امسح الرقم الموجود على الجهاز الآن.</div></div><div><label>عملة التسوية</label><select id="retCurrency"><option value="USD">USD</option><option value="LBP">LBP</option></select></div><div id="retSettlementWrap"><label>طريقة التسوية</label><select id="retSettlement"><option value="cash">استرداد نقدي</option>'+ (can("sales.create")?'<option value="exchange">تبديل بمنتجات جديدة</option>':"") +'</select></div><div id="retCashDeductionWrap"><label>الحسم من الاسترداد النقدي (اختياري)</label><input id="retCashDeduction" type="number" min="0" step=".01" placeholder="اتركها فارغة بلا حسم"></div><div class="field full hidden" id="retExchangeFields"><div class="formgrid"><div class="field full"><label>الحسم الثابت على رصيد التبديل (عملة التسوية)</label><input id="retDeduction" type="number" min="0" step=".01" placeholder="اتركها فارغة بلا حسم"></div><div class="field full"><label>المنتجات البديلة</label><div id="retNewItems"></div><div class="actions"><button class="btn ghost" id="addRetNewItem" type="button">＋ إضافة منتج بديل</button></div></div></div><div class="notice" id="retExchangeEstimate">أضف منتجاً بديلاً لاحتساب فرق السعر.</div></div><div><label>سبب المرتجع (اختياري)</label><input id="retReason" placeholder="مثلاً: عطل، تبديل، خطأ بالصنف"></div></div><div id="retEstimate" class="notice">اختار الصنف لاحتساب قيمة المرتجع.</div><button class="btn green" id="retSubmit" type="button">حفظ المرتجع مباشرة</button><div id="retMsg" class="msg"></div></div>':'')+
+ '<details class="panel"><summary style="cursor:pointer;font-weight:700;padding:4px 0">سجل المرتجعات (اضغط لعرض التفاصيل)</summary><div class="tablewrap"><table><thead><tr><th>النوع</th><th>الكمية</th><th>IMEI / Serial</th><th>القيمة</th><th>التسوية</th><th>الحسم</th><th>فرق النقد</th><th>السبب</th><th>الحالة</th><th>الفاتورة الأصلية</th><th>الفاتورة البديلة</th><th>سجّلها</th><th>التاريخ</th></tr></thead><tbody>'+history.map(x=>'<tr><td>'+(x.return_type==="sale"?"مرتجع مبيعات":"مرتجع مشتريات")+'</td><td>'+Number(x.quantity)+'</td><td>'+esc(x.identifier||"—")+'</td><td>'+Number(x.refund_amount).toLocaleString("en-US")+' '+x.refund_currency+'</td><td>'+(x.settlement_type==="exchange"?"تبديل":"نقدي")+'</td><td>'+Number(x.deduction_amount||0).toLocaleString("en-US")+' '+esc(x.deduction_currency||"")+'</td><td>'+(Number(x.cash_difference_amount||0)>0?(Number(x.exchange_sale?.total_usd||0)>Number(x.exchange_credit_usd||0)?"على الزبون: ":"للزبون: ")+Number(x.cash_difference_amount||0).toLocaleString("en-US")+' '+esc(x.cash_difference_currency||""):"—")+'</td><td>'+esc(x.reason||"—")+'</td><td>'+(x.status==="approved"?"مسجّل ومعتمد":(statusLabel[x.status]||x.status)) +'</td><td>'+esc(x.return_type==="sale"?(x.sale?.invoice_no||"—"):(x.purchase?.invoice_no||"—"))+'</td><td>'+esc(x.exchange_sale?.invoice_no||"—")+'</td><td>'+esc(x.recorded?.full_name||x.recorded?.username||"—")+'</td><td>'+new Date(x.created_at).toLocaleString("ar-LB")+'</td></tr>').join("")+'</tbody></table></div></details>';
+ const typeEl=$("retType"),invoiceEl=$("retInvoice"),itemEl=$("retItem");
+ const settlementEl=$("retSettlement"),exchangeFields=$("retExchangeFields");
+ const productOptionHtml='<option value="">اختار المنتج</option>'+exchangeProducts.map(x=>'<option value="'+x.product.id+'" data-price="'+x.product.sell_price_usd+'" data-track="'+x.product.tracking_type+'" data-stock="'+x.availableQuantity+'" data-barcode="'+esc(x.product.barcode||"")+'">'+esc(x.product.name)+' — متوفر '+x.availableQuantity+'</option>').join("");
+ const newItemsHost=$("retNewItems");
+ let updateEstimate=()=>{};
+ const addReplacementRow=()=>{const row=document.createElement("div");row.className="panel ret-replacement-row";row.style.cssText="padding:12px;margin:8px 0;border:1px solid var(--line)";row.innerHTML='<div class="formgrid"><div class="field full"><label>المنتج البديل</label><div class="actions"><select class="ret-new-product" style="flex:1">'+productOptionHtml+'</select><button class="btn ghost ret-scan-product" type="button">📷 مسح باركود</button></div></div><div><label>الكمية</label><input class="ret-new-qty" type="number" min=".01" step=".01" placeholder="الكمية"></div><div><label>سعر بيع الوحدة بالدولار</label><input class="ret-new-price" type="number" min="0" step=".01" placeholder="السعر"></div><div class="field full ret-new-id-wrap hidden"><label>IMEI / Serial للقطعة</label><div class="actions"><input class="ret-new-identifier" placeholder="أدخل رقم الجهاز"><button class="btn ghost ret-scan-imei" type="button">📷 مسح IMEI</button></div></div><div class="field full actions"><button class="btn red ret-remove-row" type="button">حذف هالمنتج</button></div></div>';newItemsHost.appendChild(row);const sel=row.querySelector(".ret-new-product");const apply=()=>{const opt=sel.selectedOptions[0],tracked=["imei","serial"].includes(opt?.dataset.track||"");row.querySelector(".ret-new-price").value=opt?.value?(opt.dataset.price||""):"";row.querySelector(".ret-new-qty").value=opt?.value?(tracked?"1":""):"";row.querySelector(".ret-new-id-wrap").classList.toggle("hidden",!tracked);row.querySelector(".ret-new-identifier").value="";updateEstimate()};sel.addEventListener("change",apply);row.querySelector(".ret-new-qty").addEventListener("input",updateEstimate);row.querySelector(".ret-new-price").addEventListener("input",updateEstimate);row.querySelector(".ret-remove-row").onclick=()=>{row.remove();updateEstimate()};row.querySelector(".ret-scan-imei").onclick=()=>scanBarcode(code=>{row.querySelector(".ret-new-identifier").value=code;updateEstimate()},"retMsg");row.querySelector(".ret-scan-product").onclick=()=>scanBarcode(code=>{const found=exchangeProducts.find(x=>String(x.product.barcode||"").trim().toLowerCase()===code.trim().toLowerCase());if(!found){msg("retMsg","ما لقينا منتج متوفر بهالباركود ضمن مخزون الفرع.");return}sel.value=found.product.id;apply();msg("retMsg","تم اختيار المنتج: "+found.product.name,true)},"retMsg");return row};
+ const readReplacementItems=()=>[...newItemsHost.querySelectorAll(".ret-replacement-row")].map(row=>({product_id:row.querySelector(".ret-new-product").value,quantity:Number(row.querySelector(".ret-new-qty").value),unit_price_usd:Number(row.querySelector(".ret-new-price").value),identifier:row.querySelector(".ret-new-identifier").value.trim()||null,tracking:row.querySelector(".ret-new-product").selectedOptions[0]?.dataset.track||"quantity"}));
+ $("addRetNewItem")?.addEventListener("click",addReplacementRow);
+ const updateSettlementVisibility=()=>{const sale=typeEl.value==="sale",exchange=sale&&settlementEl?.value==="exchange";$("retSettlementWrap").style.display=sale?"block":"none";$("retCashDeductionWrap").style.display=sale&&!exchange?"block":"none";if(!sale&&settlementEl)settlementEl.value="cash";exchangeFields.classList.toggle("hidden",!exchange);};
+ settlementEl?.addEventListener("change",()=>{updateSettlementVisibility();updateEstimate()});
+ typeEl?.addEventListener("change",updateSettlementVisibility);
+ if(newItemsHost&&!newItemsHost.children.length)addReplacementRow();
+ const clearItems=()=>{itemEl.innerHTML='<option value="">اختار الصنف</option>';invoiceEl.innerHTML='<option value="">اختار الفاتورة</option>';if($("retSourceHint"))$("retSourceHint").textContent="اختار الصنف أو امسح الكود للبحث عن فواتير البيع."};
+ const fillInvoices=()=>{
+  const sale=typeEl.value==="sale";
+  $("retInvoiceWrap").style.display=sale?"none":"block";
+  $("retSaleFinder").style.display="block";
+  $("retFinderTitle").textContent=sale?"فتّش عن الصنف ضمن فواتير البيع":"فتّش عن الصنف ضمن فواتير المشتريات";
+  $("retCode").placeholder=sale?"باركود / IMEI / Serial أو اسم الصنف":"باركود / IMEI / Serial أو اسم الصنف";
+  clearItems();
+  if(!sale)invoiceEl.innerHTML='<option value="">اختار الفاتورة</option>'+purchases.map(x=>'<option value="'+x.id+'">'+esc(x.invoice_no||"بدون رقم")+' — '+new Date(x.created_at).toLocaleDateString("ar-LB")+'</option>').join("");
+  $("retEstimate").textContent="اختار الصنف لاحتساب قيمة المرتجع.";
+ };
+ typeEl?.addEventListener("change",fillInvoices);if(typeEl)fillInvoices();
+ const renderSaleMatches=async(rows,label)=>{
+  if(!rows.length)throw Error("ما لقينا مبيعات مكتملة لهذا الصنف في هالفرع.");
+  const unique=[...new Map(rows.map(x=>[x.sale.id,x.sale])).values()];
+  invoiceEl.innerHTML='<option value="">اختار الفاتورة المطابقة</option>'+unique.map(x=>'<option value="'+x.id+'">'+esc(x.invoice_no||"بدون رقم")+' — '+new Date(x.created_at).toLocaleString("ar-LB")+(x.customer_name?" — "+esc(x.customer_name):"")+'</option>').join("");
+  itemEl.innerHTML='<option value="">اختار الصنف من الفواتير المطابقة</option>'+rows.map(x=>'<option value="'+x.id+'" data-sale-id="'+x.sale_id+'" data-qty="'+x.quantity+'" data-price="'+x.unit_price_usd+'" data-sale-rate="'+(x.sale.exchange_rate||0)+'" data-track="'+(x.product?.tracking_type||"quantity")+'" data-name="'+esc(x.description||x.product?.name||"صنف")+'">'+esc(x.description||x.product?.name||"صنف")+' — فاتورة '+esc(x.sale.invoice_no||"بدون رقم")+' — '+new Date(x.sale.created_at).toLocaleDateString("ar-LB")+' — الكمية '+x.quantity+'</option>').join("");
+  const first=rows[0];invoiceEl.value=first.sale_id;itemEl.value=first.id;itemEl.dispatchEvent(new Event("change"));
+  $("retSourceHint").textContent="لقينا "+rows.length+" بند بيع مطابق"+(label?" لـ "+label:"")+". اختار الفاتورة/البند الصحيح إذا ظهرت أكتر من نتيجة.";
+  updateEstimate();
+ };
+ const loadSaleRows=async(productId,identifier)=>{
+  let q=db.from("sale_items").select("id,sale_id,product_id,description,quantity,unit_price_usd,serial_number,product:products(name,tracking_type),sale:sales!inner(id,invoice_no,customer_name,created_at,branch_id,status,exchange_rate)").eq("sale.branch_id",branchId).eq("sale.status","completed");
+  if(productId)q=q.eq("product_id",productId);
+  if(identifier)q=q.eq("serial_number",identifier);
+  const {data,error}=await q.limit(200);
+  if(error)throw error;
+  return data||[];
+ };
+ const searchSaleCode=async()=>{
+  const b=$("findRetCode"),term=$("retCode").value.trim();if(!term)return msg("retSearchMsg","اكتب باركود أو IMEI/Serial أو اسم الصنف أولاً");
+  b.disabled=true;msg("retSearchMsg","عم نفتّش بسجل المبيعات...");
+  try{
+   let product=null,rows=[],matchedIdentifier=null;
+   const {data:byBarcode,error:be}=await db.from("products").select("id,name,barcode,tracking_type").eq("barcode",term).limit(1);if(be)throw be;
+   product=byBarcode?.[0]||null;
+   if(product)rows=await loadSaleRows(product.id,null);
+   if(!rows.length){
+    const {data:units,error:ue}=await db.from("product_units").select("product_id,sale_item_id,identifier").eq("branch_id",branchId).eq("identifier",term).eq("status","sold").limit(5);if(ue)throw ue;
+    const ids=(units||[]).map(x=>x.sale_item_id).filter(Boolean);
+    if(ids.length){matchedIdentifier=term;const {data,error}=await db.from("sale_items").select("id,sale_id,product_id,description,quantity,unit_price_usd,serial_number,product:products(name,tracking_type),sale:sales!inner(id,invoice_no,customer_name,created_at,branch_id,status)").in("id",ids).eq("sale.branch_id",branchId).eq("sale.status","completed");if(error)throw error;rows=data||[];product=rows[0]?.product||product}
+   }
+   if(!rows.length&&!product){
+    const {data,error}=await db.from("products").select("id,name,barcode,tracking_type").ilike("name","%"+term.replace(/[%_]/g,"")+"%").limit(10);if(error)throw error;
+    const all=[];for(const p of data||[]){const found=await loadSaleRows(p.id,null);all.push(...found)}
+    rows=all;
+   }
+   await renderSaleMatches(rows,product?.name||term);
+   if(matchedIdentifier)$("retIdentifier").value=matchedIdentifier;
+   msg("retSearchMsg","تم العثور على فواتير البيع المطابقة. اختار البند المطلوب.",true);
+  }catch(e){msg("retSearchMsg",e.message)}finally{b.disabled=false}
+ };
+ const runCodeSearch=()=>typeEl.value==="sale"?searchSaleCode():searchPurchaseCode();
+ $("findRetCode")?.addEventListener("click",runCodeSearch);
+ $("retCode")?.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();runCodeSearch()}});
+ $("scanRetCode")?.addEventListener("click",()=>scanBarcode(code=>{$("retCode").value=code;runCodeSearch()},"retSearchMsg"));
+ $("scanRetIdentifier")?.addEventListener("click",()=>scanBarcode(code=>{$("retIdentifier").value=code;if(typeEl.value==="sale"){$("retCode").value=code;searchSaleCode()}},"retMsg"));
+ const retPhotoFeatures=async(source,fit=false)=>{const img=new Image();let url=null;try{let src;if(typeof source==="string"){src=source;if(!source.startsWith("data:"))img.crossOrigin="anonymous"}else{url=URL.createObjectURL(source);src=url}await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error("تعذّر فتح الصورة"));img.src=src});const canvas=document.createElement("canvas");canvas.width=32;canvas.height=32;const x=canvas.getContext("2d",{willReadFrequently:true});x.fillStyle="#fff";x.fillRect(0,0,32,32);if(fit){const scale=Math.min(32/img.naturalWidth,32/img.naturalHeight),w=img.naturalWidth*scale,h=img.naturalHeight*scale;x.drawImage(img,(32-w)/2,(32-h)/2,w,h)}else{const side=Math.min(img.naturalWidth,img.naturalHeight),sx=(img.naturalWidth-side)/2,sy=(img.naturalHeight-side)/2;x.drawImage(img,sx,sy,side,side,0,0,32,32)}const d=x.getImageData(0,0,32,32).data,hist=new Array(48).fill(0),gray=[];for(let i=0;i<d.length;i+=4){hist[Math.min(15,Math.floor(d[i]/16))]++;hist[16+Math.min(15,Math.floor(d[i+1]/16))]++;hist[32+Math.min(15,Math.floor(d[i+2]/16))]++;gray.push(.299*d[i]+.587*d[i+1]+.114*d[i+2])}for(let k=0;k<3;k++){let sum=0;for(let j=0;j<16;j++)sum+=hist[k*16+j];for(let j=0;j<16;j++)hist[k*16+j]/=sum||1}let bits="";for(let y=0;y<8;y++)for(let xx=0;xx<8;xx++)bits+=gray[y*32+xx]>gray[y*32+xx+1]?"1":"0";return{hist,bits}}finally{if(url)URL.revokeObjectURL(url)}};
+ const compareRetFeatures=(a,b)=>{let distance=0;for(let i=0;i<a.hist.length;i++)distance+=Math.abs(a.hist[i]-b.hist[i]);const color=1-distance/6;let same=0;for(let i=0;i<64;i++)if(a.bits[i]===b.bits[i])same++;return Math.max(0,Math.min(1,.65*color+.35*(same/64)))};
+ $("matchRetPhoto")?.addEventListener("click",async()=>{
+  const b=$("matchRetPhoto"),file=$("retPhoto").files?.[0];b.disabled=true;$("retPhotoResults").innerHTML="";
+  try{
+   if(!file)throw Error("اختار صورة الصنف أولاً");
+   msg("retSearchMsg","عم نقارن الصورة مع صور الأصناف المحفوظة...");
+   const query=await retPhotoFeatures(file),{data:products,error}=await db.from("products").select("id,name,barcode,image_url,tracking_type").not("image_url","is",null).limit(300);if(error)throw error;
+   const ranked=[];for(const p of products||[]){try{const ref=await retPhotoFeatures(p.image_url);ranked.push({id:p.id,name:p.name,image:p.image_url,score:compareRetFeatures(query,ref)})}catch(_){}}
+   ranked.sort((a,b)=>b.score-a.score);if(!ranked.length)throw Error("ما في صور أصناف محفوظة. أضف صور الأصناف من المشتريات أولاً.");
+   const top=ranked.slice(0,5);
+   $("retPhotoResults").innerHTML=top.map((p,i)=>'<div class="notice" style="display:flex;align-items:center;gap:10px;margin:6px 0"><img src="'+esc(p.image)+'" alt="" style="width:64px;height:64px;object-fit:contain;border-radius:8px;background:#fff"><div style="flex:1"><strong>'+esc(p.name)+'</strong><div class="muted">تشابه تقريبي '+Math.round(p.score*100)+'%</div></div><button class="btn ghost" type="button" data-ret-photo="'+esc(p.id)+'">اختيار</button></div>').join("");
+   $("retPhotoResults").querySelectorAll("[data-ret-photo]").forEach(btn=>btn.onclick=async()=>{const p=top.find(x=>x.id===btn.dataset.retPhoto);if(!p)return;try{const rows=typeEl.value==="sale"?await loadSaleRows(p.id,null):await loadPurchaseRows(p.id,null);if(typeEl.value==="sale")await renderSaleMatches(rows,p.name);else await renderPurchaseMatches(rows,p.name);msg("retSearchMsg","تم العثور على فواتير الصنف المطابقة.",true)}catch(e){msg("retSearchMsg",e.message)}});
+   msg("retSearchMsg","اختار الصنف الصحيح من الصور، ورح نعرضلك فواتير البيع الخاصة فيه.");
+  }catch(e){msg("retSearchMsg",e.message)}finally{b.disabled=false}
+ });
+ const loadPurchaseRows=async(productId,identifier)=>{
+  let q=db.from("purchase_items").select("id,purchase_id,product_id,quantity,unit_cost_usd,product:products(name,tracking_type),purchase:purchases!inner(id,invoice_no,created_at,branch_id,supplier_id,supplier:suppliers(name))").eq("purchase.branch_id",branchId);
+  if(productId)q=q.eq("product_id",productId);
+  const {data,error}=await q.limit(300);if(error)throw error;
+  let rows=data||[];
+  if(identifier){const {data:units,error:ue}=await db.from("product_units").select("purchase_item_id").eq("branch_id",branchId).eq("identifier",identifier).eq("status","available").limit(5);if(ue)throw ue;const ids=(units||[]).map(x=>x.purchase_item_id).filter(Boolean);rows=rows.filter(x=>ids.includes(x.id));}
+  return rows;
+ };
+ const renderPurchaseMatches=async(rows,label)=>{
+  if(!rows.length)throw Error("ما لقينا فواتير مشتريات مطابقة لهالصنف بهالفرع.");
+  const unique=[...new Map(rows.map(x=>[x.purchase.id,x.purchase])).values()];
+  invoiceEl.innerHTML='<option value="">اختار فاتورة الشراء المطابقة</option>'+unique.map(x=>'<option value="'+x.id+'">'+esc(x.invoice_no||"بدون رقم")+' — '+new Date(x.created_at).toLocaleString("ar-LB")+'</option>').join("");
+  itemEl.innerHTML='<option value="">اختار الصنف من الفواتير المطابقة</option>'+rows.map(x=>'<option value="'+x.id+'" data-purchase-id="'+x.purchase_id+'" data-qty="'+x.quantity+'" data-price="'+x.unit_cost_usd+'" data-track="'+(x.product?.tracking_type||"quantity")+'" data-name="'+esc(x.product?.name||"صنف")+'">'+esc(x.product?.name||"صنف")+' — فاتورة '+esc(x.purchase.invoice_no||"بدون رقم")+' — '+new Date(x.purchase.created_at).toLocaleDateString("ar-LB")+' — الكمية '+x.quantity+'</option>').join("");
+  invoiceEl.value=rows[0].purchase_id;itemEl.value=rows[0].id;itemEl.dispatchEvent(new Event("change"));
+  $("retSourceHint").textContent="لقينا "+rows.length+" بند مشتريات مطابق"+(label?" لـ "+label:"")+". اختار الفاتورة/البند الصحيح إذا ظهرت أكتر من نتيجة.";
+  updateEstimate();
+ };
+ const searchPurchaseCode=async()=>{
+  const b=$("findRetCode"),term=$("retCode").value.trim();if(!term)return msg("retSearchMsg","اكتب باركود أو IMEI/Serial أو اسم الصنف أولاً");
+  b.disabled=true;msg("retSearchMsg","عم نفتّش بسجل المشتريات...");
+  try{
+   let product=null,rows=[];
+   const {data:byBarcode,error:be}=await db.from("products").select("id,name,barcode,tracking_type").eq("barcode",term).limit(1);if(be)throw be;product=byBarcode?.[0]||null;
+   if(product)rows=await loadPurchaseRows(product.id,null);
+   if(!rows.length){rows=await loadPurchaseRows(null,term);if(rows.length)product=rows[0].product||product;}
+   if(!rows.length&&!product){const {data,error}=await db.from("products").select("id,name,barcode,tracking_type").ilike("name","%"+term.replace(/[%_]/g,"")+"%").limit(10);if(error)throw error;for(const p of data||[])rows.push(...await loadPurchaseRows(p.id,null));}
+   await renderPurchaseMatches(rows,product?.name||term);if(["imei","serial"].includes(product?.tracking_type))$("retIdentifier").value=term;
+   msg("retSearchMsg","تم العثور على فواتير المشتريات المطابقة. اختار الفاتورة والبند.",true);
+  }catch(e){msg("retSearchMsg",e.message)}finally{b.disabled=false}
+ };
+ $("matchRetInvoicePhoto")?.addEventListener("click",async()=>{
+  const b=$("matchRetInvoicePhoto"),file=$("retInvoicePhotoSearch").files?.[0];b.disabled=true;$("retInvoicePhotoResults").innerHTML="";
+  try{if(typeEl.value!=="purchase")throw Error("البحث بصورة الفاتورة متاح لمرتجعات المشتريات.");if(!file)throw Error("اختار صورة الفاتورة أولاً");msg("retSearchMsg","عم نقارن الصورة مع صور فواتير المورد المحفوظة...");
+   const query=await retPhotoFeatures(file,true),{data:invoices,error}=await db.from("purchases").select("id,invoice_no,created_at,invoice_image_url").eq("branch_id",branchId).not("invoice_image_url","is",null).limit(300);if(error)throw error;
+   const ranked=[];for(const p of invoices||[]){try{const ref=await retPhotoFeatures(p.invoice_image_url,true);ranked.push({...p,score:compareRetFeatures(query,ref)})}catch(_){}}
+   ranked.sort((a,b)=>b.score-a.score);if(!ranked.length)throw Error("ما في صور فواتير محفوظة بعد. صوّر فاتورة الشراء وقت تسجيلها.");
+   const top=ranked.slice(0,5);$("retInvoicePhotoResults").innerHTML=top.map(p=>'<div class="notice" style="display:flex;align-items:center;gap:10px;margin:6px 0"><img src="'+esc(p.invoice_image_url)+'" style="width:72px;height:88px;object-fit:contain;background:#fff;border-radius:8px"><div style="flex:1"><strong>فاتورة '+esc(p.invoice_no||"بدون رقم")+'</strong><div class="muted">'+new Date(p.created_at).toLocaleDateString("ar-LB")+' — تشابه تقريبي '+Math.round(p.score*100)+'%</div></div><button class="btn ghost" type="button" data-ret-invoice="'+p.id+'">اختيار</button></div>').join("");
+   $("retInvoicePhotoResults").querySelectorAll("[data-ret-invoice]").forEach(btn=>btn.onclick=()=>{invoiceEl.value=btn.dataset.retInvoice;invoiceEl.dispatchEvent(new Event("change"));msg("retSearchMsg","تم اختيار فاتورة الشراء من الصورة. اختار الصنف المطلوب.",true)});
+   msg("retSearchMsg","اختار الفاتورة الأقرب للصورة، وبعدها اختار الصنف المرتجع.");
+  }catch(e){msg("retSearchMsg",e.message)}finally{b.disabled=false}
+ });
+ invoiceEl?.addEventListener("change",async()=>{
+  if(typeEl.value==="sale")return;
+  itemEl.innerHTML='<option value="">جارٍ تحميل الأصناف...</option>';
+  try{
+   const {data,error}=await db.from("purchase_items").select("id,product_id,quantity,unit_cost_usd,product:products(name,tracking_type)").eq("purchase_id",invoiceEl.value);if(error)throw error;
+   itemEl.innerHTML='<option value="">اختار الصنف</option>'+(data||[]).map(x=>'<option value="'+x.id+'" data-qty="'+x.quantity+'" data-price="'+x.unit_cost_usd+'" data-track="'+(x.product?.tracking_type||"quantity")+'" data-name="'+esc(x.product?.name||"صنف")+'">'+esc(x.product?.name||"صنف")+' — الكمية الأصلية '+x.quantity+' — $'+Number(x.unit_cost_usd).toFixed(2)+'</option>').join("");
+   $("retQty").value="";$("retIdentifier").value="";updateEstimate();
+  }catch(e){itemEl.innerHTML='<option value="">تعذّر تحميل الأصناف</option>';msg("retMsg",e.message)}
+ });
+ itemEl?.addEventListener("change",()=>{const o=itemEl.selectedOptions[0];if(typeEl.value==="sale"&&o?.dataset.saleId)invoiceEl.value=o.dataset.saleId;if(typeEl.value==="purchase"&&o?.dataset.purchaseId)invoiceEl.value=o.dataset.purchaseId;$("retQty").value="";$("retIdentifier").value="";updateEstimate()});
+ updateEstimate=()=>{
+  const o=itemEl?.selectedOptions?.[0],qty=Number($("retQty")?.value||0),currency=$("retCurrency")?.value||"USD";
+  if(!o||!o.value){$("retEstimate").textContent="اختار الصنف لاحتساب قيمة المرتجع.";return}
+  const grossUsd=Math.max(0,qty)*Number(o.dataset.price||0),rate=Number(o.dataset.saleRate||fxRow?.lbp_per_usd||0),grossShown=currency==="USD"?grossUsd:grossUsd*rate;
+  $("retEstimate").textContent="قيمة المرتجع التقديرية: "+(currency==="USD"?"$"+grossUsd.toFixed(2):Math.round(grossShown).toLocaleString("en-US")+" ل.ل")+" — القيمة النهائية تُحتسب من الفاتورة.";
+  if(settlementEl?.value==="exchange"){
+   const deduction=Number($("retDeduction").value||0),deductionUsd=currency==="USD"?deduction:deduction/(rate||1),credit=Math.max(0,grossUsd-deductionUsd);
+   const items=readReplacementItems(),newTotal=items.reduce((n,x)=>n+(Number.isFinite(x.quantity)&&Number.isFinite(x.unit_price_usd)?x.quantity*x.unit_price_usd:0),0),diff=newTotal-credit;
+   const fmt=n=>currency==="USD"?"$"+Math.abs(n).toFixed(2):Math.round(Math.abs(n)*Number(fxRow?.lbp_per_usd||rate)).toLocaleString("en-US")+" ل.ل";
+   $("retExchangeEstimate").textContent="رصيد التبديل بعد الحسم: $"+credit.toFixed(2)+" | مجموع المنتجات البديلة: $"+newTotal.toFixed(2)+" ("+items.filter(x=>x.product_id).length+" أصناف) | "+(diff>0.005?"الزبون يدفع فرقاً: "+fmt(diff):diff<-.005?"نردّ للزبون فرقاً: "+fmt(diff):"ما في فرق نقدي.");
+  }
+ };
+ ["change","input"].forEach(ev=>{itemEl?.addEventListener(ev,updateEstimate);$("retQty")?.addEventListener(ev,updateEstimate);$("retCurrency")?.addEventListener(ev,updateEstimate);$("retDeduction")?.addEventListener(ev,updateEstimate);$("retCashDeduction")?.addEventListener(ev,updateEstimate)});
+ if($("retSubmit"))$("retSubmit").onclick=async()=>{
+  const b=$("retSubmit");b.disabled=true;
+  try{
+   const o=itemEl.selectedOptions[0],qty=Number($("retQty").value),track=o?.dataset.track||"quantity";
+   if(!o?.value)throw Error("اختار الصنف من النتائج أو الفاتورة");
+   if(typeEl.value==="purchase"&&!invoiceEl.value)throw Error("اختار فاتورة المشتريات");
+   if(!Number.isFinite(qty)||qty<=0)throw Error("الكمية غير صالحة");
+   if(["imei","serial"].includes(track)&&qty!==1)throw Error("للأجهزة، كل طلب مرتجع يكون قطعة واحدة");
+   let result;
+   if(typeEl.value==="sale"&&settlementEl?.value==="exchange"){
+    if(!can("sales.create"))throw Error("لا تملك صلاحية تسجيل المبيعات والتبديل");
+    const items=readReplacementItems(),deduction=Number($("retDeduction").value||0);
+    if(!items.length||items.some(x=>!x.product_id||!Number.isFinite(x.quantity)||x.quantity<=0||!Number.isFinite(x.unit_price_usd)||x.unit_price_usd<0))throw Error("أضف منتجاً بديلاً واحداً على الأقل وتحقّق من الكمية والسعر");
+    if(items.some(x=>["imei","serial"].includes(x.tracking)&&(x.quantity!==1||!x.identifier)))throw Error("كل جهاز بديل يحتاج كمية 1 ورقم IMEI/Serial");
+    if(items.some(x=>!["imei","serial"].includes(x.tracking)&&x.identifier))throw Error("لا تدخل IMEI/Serial لصنف غير متتبّع");
+    if(new Set(items.map(x=>x.product_id)).size!==items.length)throw Error("إذا بدك كمية أكبر من نفس الصنف، عدّل الكمية بنفس السطر بدل تكرار الصنف");
+    if(!Number.isFinite(deduction)||deduction<0)throw Error("قيمة الحسم غير صحيحة");
+    result=await call("exchange_pos_sale_return_multi",{p_branch_id:branchId,p_source_item_id:o.value,p_quantity:qty,p_identifier:$("retIdentifier").value.trim()||null,p_reason:$("retReason").value.trim(),p_deduction_amount:deduction,p_deduction_currency:$("retCurrency").value,p_new_items:items.map(({product_id,quantity,unit_price_usd,identifier})=>({product_id,quantity,unit_price_usd,identifier})),p_current_rate:Number(fxRow?.lbp_per_usd||0)});
+    const diff=Number(result.cash_difference_amount||0),currency=result.currency;
+    msg("retMsg","تم التبديل وتحديث المخزون. رصيد المرتجع بعد الحسم: $"+Number(result.exchange_credit_usd).toFixed(2)+" — "+(Number(result.cash_difference_usd)>0.005?"الزبون يدفع فرقاً: ":Number(result.cash_difference_usd)<-0.005?"تم ردّ الفرق: ":"ما في فرق نقدي: ")+diff.toLocaleString("en-US")+" "+currency,true);
+   }else{
+    if(typeEl.value==="sale"){
+     const deduction=Number($("retCashDeduction").value||0);if(!Number.isFinite(deduction)||deduction<0)throw Error("قيمة الحسم النقدي غير صحيحة");
+     result=await call("request_pos_sale_cash_return_with_deduction",{p_branch_id:branchId,p_source_item_id:o.value,p_quantity:qty,p_identifier:$("retIdentifier").value.trim()||null,p_reason:$("retReason").value.trim(),p_currency:$("retCurrency").value,p_deduction_amount:deduction});
+     msg("retMsg","تم تسجيل الاسترداد النقدي. قيمة المرتجع: "+Number(result.gross_refund_amount).toLocaleString("en-US")+" "+result.currency+" — الحسم المحتفظ فيه: "+Number(result.deduction_amount).toLocaleString("en-US")+" — المبلغ المدفوع للزبون: "+Number(result.refund_amount).toLocaleString("en-US")+" "+result.currency,true);
+    }else{
+     result=await call("request_pos_return",{p_branch_id:branchId,p_return_type:typeEl.value,p_source_item_id:o.value,p_quantity:qty,p_identifier:$("retIdentifier").value.trim()||null,p_reason:$("retReason").value.trim(),p_currency:$("retCurrency").value});
+     msg("retMsg","تم تسجيل مرتجع المشتريات وتحديث المخزون والصندوق. القيمة: "+Number(result.refund_amount).toLocaleString("en-US")+" "+result.currency,true);
+    }
+   }
+   await returnsPage(h);
+  }catch(e){msg("retMsg",e.message)}finally{b.disabled=false}
+ };
+ h.querySelectorAll("[data-ret-approve],[data-ret-reject]").forEach(b=>b.onclick=async()=>{
+  const approve=b.hasAttribute("data-ret-approve"),id=b.dataset.retApprove||b.dataset.retReject;b.disabled=true;
+  try{await call("review_pos_return",{p_return_id:id,p_approve:approve});await returnsPage(h)}catch(e){alert(e.message);b.disabled=false}
+ });
+}
+async function expensesPage(h){if(!can("expenses.view")&&!can("expenses.create"))throw Error("لا تملك صلاحية المصاريف");const {data:r,error}=await db.from("expenses").select("id,description,amount,currency,status,created_at,recorded_by,recorder:profiles!expenses_recorded_by_fkey(full_name,username)").eq("branch_id",branchId).order("created_at",{ascending:false}).limit(100);if(error)throw error;h.innerHTML=(can("expenses.create")?'<div class="panel"><h2>تسجيل مصروف</h2><div class="formgrid"><div><label>البيان</label><input id="eDesc"></div><div><label>المبلغ (إذا اخترت ليرة، أدخل بالآلاف)</label><input id="eAmount" type="number" min=".01" step=".01" placeholder="مثلاً 100 = 100,000"></div><div><label>العملة</label><select id="eCurrency"><option>USD</option><option>LBP</option></select></div></div><button class="btn" id="saveExpense">تسجيل المصروف</button><div id="eMsg" class="msg"></div></div>':'')+'<div class="panel"><h2>سجل المصاريف</h2><div class="tablewrap"><table><thead><tr><th>البيان</th><th>المبلغ</th><th>الحالة</th><th>المسجل</th><th>التاريخ</th><th></th></tr></thead><tbody>'+r.map(x=>'<tr><td>'+esc(x.description)+'</td><td>'+x.amount+' '+x.currency+'</td><td>'+x.status+'</td><td>'+(x.recorder?.full_name||x.recorder?.username||"غير معروف")+'</td><td>'+new Date(x.created_at).toLocaleString("ar-LB")+'</td><td>'+(can("expenses.review")&&x.status==="pending"?'<button class="btn green" data-approve="'+x.id+'">اعتماد</button> <button class="btn red" data-reject="'+x.id+'">رفض</button>':'')+'</td></tr>').join("")+'</tbody></table></div></div>';
+ if($("saveExpense"))$("saveExpense").onclick=async()=>{try{const {error}=await db.from("expenses").insert({branch_id:branchId,description:$("eDesc").value.trim(),amount:Number($("eAmount").value)*($("eCurrency").value==="LBP"?1000:1),currency:$("eCurrency").value,recorded_by:user.id});if(error)throw error;msg("eMsg","تم تسجيل المصروف بانتظار المراجعة",true);await expensesPage(h)}catch(e){msg("eMsg",e.message)}};
+ h.querySelectorAll("[data-approve],[data-reject]").forEach(b=>b.onclick=async()=>{const approve=b.hasAttribute("data-approve"),id=b.dataset.approve||b.dataset.reject;const {error}=await db.from("expenses").update({status:approve?"approved":"rejected",reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("id",id);if(error)alert(error.message);else expensesPage(h)})}
+async function cashPage(h){
+ if(!branchId)throw Error("اختار فرعاً أولاً");
+ if(!can("cash.view")&&!can("cash.create"))throw Error("لا تملك صلاحية الصندوق");
+ const {data:rows,error}=await db.from("cash_transactions").select("id,direction,description,amount,currency,related_type,related_id,created_at,recorded_by").eq("branch_id",branchId).order("created_at",{ascending:false}).limit(200);
+ if(error)throw error;
+ const totals={USD:{in:0,out:0},LBP:{in:0,out:0}};
+ (rows||[]).forEach(x=>{if(totals[x.currency])totals[x.currency][x.direction]+=Number(x.amount)});
+ h.innerHTML=(can("cash.create")?'<div class="panel"><h2>تسجيل حركة صندوق</h2><div class="formgrid"><div><label>نوع الحركة</label><select id="cashDirection"><option value="in">قبض / وارد</option><option value="out">دفع / صادر</option></select></div><div><label>البيان</label><input id="cashDescription" required></div><div><label>المبلغ (إذا اخترت ليرة، أدخل بالآلاف)</label><input id="cashAmount" type="number" min=".01" step=".01" placeholder="مثلاً 100 = 100,000" required></div><div><label>العملة</label><select id="cashCurrency"><option value="USD">USD</option><option value="LBP">LBP</option></select></div></div><button class="btn" id="saveCash">حفظ الحركة</button><div id="cashMsg" class="msg"></div></div>':'')+
+ '<div class="grid"><div class="panel"><h3>حركة الدولار</h3><p>الوارد: $'+totals.USD.in.toFixed(2)+'</p><p>الصادر: $'+totals.USD.out.toFixed(2)+'</p><b>الصافي: $'+(totals.USD.in-totals.USD.out).toFixed(2)+'</b></div><div class="panel"><h3>حركة الليرة</h3><p>الوارد: '+totals.LBP.in.toLocaleString("en-US")+' ل.ل</p><p>الصادر: '+totals.LBP.out.toLocaleString("en-US")+' ل.ل</p><b>الصافي: '+(totals.LBP.in-totals.LBP.out).toLocaleString("en-US")+' ل.ل</b></div></div>'+
+ '<div class="panel"><h2>سجل الصندوق</h2><p class="muted">اضغط على أي حركة لعرض تفاصيل القيد.</p><div class="tablewrap"><table><thead><tr><th>الحركة</th><th>البيان</th><th>المبلغ</th><th>العملة</th><th>النوع المرتبط</th><th>التاريخ</th></tr></thead><tbody>'+(rows||[]).map(x=>'<tr class="cash-ledger-row"><td><button type="button" class="btn ghost cash-ledger-toggle" data-cash-toggle="'+x.id+'" aria-expanded="false">'+(x.direction==="in"?"وارد":"صادر")+'　＋</button></td><td>'+esc(x.description)+'</td><td>'+Number(x.amount).toLocaleString("en-US")+'</td><td>'+x.currency+'</td><td>'+esc(x.related_type||"يدوي")+'</td><td>'+new Date(x.created_at).toLocaleString("ar-LB")+'</td></tr><tr class="cash-ledger-detail hidden" id="cash-detail-'+x.id+'"><td colspan="6"><div class="notice">تفاصيل القيد مخفية</div></td></tr>').join("")+'</tbody></table></div></div>';
+ h.querySelectorAll("[data-cash-toggle]").forEach(button=>button.onclick=async()=>{
+  const row=rows.find(x=>x.id===button.dataset.cashToggle),detail=$("cash-detail-"+button.dataset.cashToggle);
+  if(!row||!detail)return;
+  const opening=detail.classList.contains("hidden");
+  if(!opening){detail.classList.add("hidden");button.setAttribute("aria-expanded","false");button.textContent=button.textContent.replace("−","＋");return}
+  detail.classList.remove("hidden");button.setAttribute("aria-expanded","true");button.textContent=button.textContent.replace("＋","−");
+  if(detail.dataset.loaded==="1")return;
+  const cell=detail.querySelector("td");cell.innerHTML='<div class="notice">جارٍ تحميل تفاصيل القيد...</div>';
+  try{
+   const fields=[["رقم القيد",row.id],["الحركة",row.direction==="in"?"وارد / قبض":"صادر / دفع"],["البيان",row.description],["المبلغ",Number(row.amount).toLocaleString("en-US")+" "+row.currency],["النوع المرتبط",row.related_type||"حركة يدوية"],["تاريخ التسجيل",new Date(row.created_at).toLocaleString("ar-LB")]];
+   if(row.recorded_by){const {data:person}=await db.from("profiles").select("full_name,username").eq("id",row.recorded_by).maybeSingle();fields.push(["سجّل الحركة",person?.full_name||person?.username||"—"])}
+   if(row.related_type==="sale_return"&&row.related_id){
+    const {data:r,error:e}=await db.from("pos_returns").select("*,product:products(name,barcode),sale:sales!pos_returns_sale_id_fkey(invoice_no,customer_name),purchase:purchases(invoice_no,supplier:suppliers(name)),exchange_sale:sales!pos_returns_exchange_sale_id_fkey(invoice_no,total_usd)").eq("id",row.related_id).eq("branch_id",branchId).maybeSingle();
+    if(e)throw e;
+    if(r)fields.push(["نوع المرتجع",r.return_type==="sale"?"مرتجع مبيعات":"مرتجع مشتريات"],["الصنف",r.product?.name||"—"],["الكمية",String(r.quantity??"—")],["IMEI / Serial",r.identifier||"—"],["الفاتورة الأصلية",r.return_type==="sale"?(r.sale?.invoice_no||"—"):(r.purchase?.invoice_no||"—")],["العميل / المورد",r.return_type==="sale"?(r.sale?.customer_name||"—"):(r.purchase?.supplier?.name||"—")],["القيمة الأصلية",Number(r.refund_amount||0).toLocaleString("en-US")+" "+(r.refund_currency||"")],["المبلغ المدفوع فعلياً",r.settlement_type==="cash"?(Number(r.refund_amount||0)-Number(r.deduction_amount||0)).toLocaleString("en-US")+" "+r.refund_currency:"—"],["الحسم المحتفظ به",Number(r.deduction_amount||0).toLocaleString("en-US")+" "+(r.deduction_currency||"")],["طريقة التسوية",r.settlement_type==="exchange"?"تبديل":"استرداد نقدي"],["سبب المرتجع",r.reason||"غير محدد"]);
+   }else if(row.related_type==="sale_return"&&!row.related_id){fields.push(["تفاصيل المرتجع","لا يوجد رقم مرجعي مرتبط بهذا القيد القديم"])}
+   cell.innerHTML='<div class="cash-ledger-detail-content"><strong>تفاصيل القيد</strong><div class="cash-ledger-detail-grid">'+fields.map(([k,v])=>'<div><small>'+esc(k)+'</small><b>'+esc(String(v??"—"))+'</b></div>').join("")+'</div></div>';
+   detail.dataset.loaded="1";
+  }catch(e){cell.innerHTML='<div class="notice">تعذّر تحميل تفاصيل القيد: '+esc(e.message||"خطأ غير معروف")+'</div>'}
+ });
+ if($("saveCash"))$("saveCash").onclick=async()=>{
+  const b=$("saveCash");b.disabled=true;
+  try{
+   const amount=Number($("cashAmount").value)*($("cashCurrency").value==="LBP"?1000:1),description=$("cashDescription").value.trim();
+   if(!description||!Number.isFinite(amount)||amount<=0)throw Error("أدخل البيان والمبلغ بشكل صحيح");
+   const {error}=await db.from("cash_transactions").insert({branch_id:branchId,direction:$("cashDirection").value,description,amount,currency:$("cashCurrency").value,recorded_by:user.id});
+   if(error)throw error;
+   msg("cashMsg","تم تسجيل حركة الصندوق",true);await cashPage(h);
+  }catch(e){msg("cashMsg",e.message)}finally{b.disabled=false}
+ };
+}
+async function maintenancePage(h){
+ const canRead=can("maintenance.view");
+ if(!canRead&&!can("maintenance.create")&&!can("maintenance.manage"))throw Error("لا تملك صلاحية الصيانة");
+ if(!branchId)throw Error("اختار فرعاً أولاً");
+ let r=[],stock=[];
+ if(canRead){
+  const [orders,inventory]=await Promise.all([
+   db.from("maintenance").select("*,maintenance_parts(quantity,unit_cost_usd,line_cost_usd,product:products(name))").eq("branch_id",branchId).order("created_at",{ascending:false}).limit(100),
+   db.from("maintenance_stock").select("quantity,average_cost_usd,product:products(id,name)").eq("branch_id",branchId).gt("quantity",0).order("updated_at",{ascending:false})
+  ]);
+  if(orders.error)throw orders.error;if(inventory.error)throw inventory.error;r=orders.data||[];stock=inventory.data||[];
+ }else if(can("maintenance.create")){
+  const inv=await db.from("maintenance_stock").select("quantity,average_cost_usd,product:products(id,name)").eq("branch_id",branchId).gt("quantity",0);
+  if(inv.error)throw inv.error;stock=inv.data||[];
+ }
+ const statuses=[["received","تم الاستلام"],["in_progress","قيد التصليح"],["waiting_parts","بانتظار قطع"],["ready","جاهز للتسليم"],["delivered","تم التسليم"],["cancelled","ملغي"]];
+ const statusLabel=value=>statuses.find(x=>x[0]===value)?.[1]||value||"—";
+ const rowsHtml=r.map(x=>{
+  const num=esc(String(x.maintenance_number??"—")),status=statusLabel(x.status);
+  const parts=x.maintenance_parts||[],cost=parts.reduce((n,p)=>n+Number(p.line_cost_usd||0),0),price=Number(x.total_price_usd||0),profit=x.repair_only?price:price-cost;
+  const partsText=x.repair_only?"أجرة تصليح فقط — بدون قطع":parts.length?parts.map(p=>esc(p.product?.name||"قطعة")+" × "+Number(p.quantity||0)).join("، "):(x.parts||"—");
+  const controls=can("maintenance.manage")?'<div class="maint-status-edit"><label>تحديث حالة الصيانة</label><div class="actions"><select data-maint-status="'+x.id+'" style="min-width:150px">'+statuses.map(st=>'<option value="'+st[0]+'" '+(st[0]===x.status?'selected':'')+'>'+st[1]+'</option>').join("")+'</select><button class="btn" type="button" data-maint-save="'+x.id+'">حفظ الحالة</button></div></div>':"";
+  return '<tr class="maint-summary-row"><td><button type="button" class="btn ghost maint-toggle" data-maint-toggle="'+x.id+'" aria-expanded="false">#'+num+'　＋</button></td><td>'+esc(x.customer_name)+'</td><td>'+esc(x.customer_phone||"—")+'</td><td><span class="tag">'+esc(status)+'</span></td><td>$'+price.toFixed(2)+'</td><td>'+new Date(x.created_at).toLocaleString("ar-LB")+'</td></tr><tr class="maint-detail-row hidden" id="maint-detail-'+x.id+'"><td colspan="6"><div class="maint-detail-content"><strong>تفاصيل طلب الصيانة رقم #'+num+'</strong><div class="maint-detail-grid"><div><small>اسم العميل</small><b>'+esc(x.customer_name)+'</b></div><div><small>رقم الهاتف</small><b>'+esc(x.customer_phone||"—")+'</b></div><div><small>الحالة</small><b>'+esc(status)+'</b></div><div><small>وصف العطل</small><b>'+esc(x.fault_description)+'</b></div><div><small>القطع المستخدمة</small><b>'+partsText+'</b></div><div><small>سعر الصيانة</small><b>$'+price.toFixed(2)+'</b></div><div><small>تكلفة القطع</small><b>$'+cost.toFixed(2)+'</b></div><div><small>الربح</small><b>$'+profit.toFixed(2)+'</b></div><div><small>تاريخ الاستلام</small><b>'+new Date(x.created_at).toLocaleString("ar-LB")+'</b></div></div>'+controls+'</div></td></tr>';
+ }).join("");
+ const listHtml=canRead?'<div class="panel"><div class="sectionhead"><h2>طلبات الصيانة</h2><span class="tag">'+r.length+' طلب</span></div><p class="muted">اضغط على الطلب لعرض تفاصيله.</p><div class="tablewrap"><table><thead><tr><th>رقم الصيانة</th><th>العميل</th><th>الهاتف</th><th>الحالة</th><th>السعر</th><th>تاريخ الاستلام</th></tr></thead><tbody>'+(rowsHtml||'<tr><td colspan="6" class="muted">ما في طلبات صيانة مسجّلة</td></tr>')+'</tbody></table></div></div>':'<div class="notice">لديك صلاحية تسجيل طلبات الصيانة، لكن عرض الطلبات يتطلب صلاحية «عرض الصيانة».</div>';
+ const stockOptions=stock.map(x=>'<option value="'+x.product.id+'" data-cost="'+Number(x.average_cost_usd||0)+'" data-available="'+Number(x.quantity||0)+'">'+esc(x.product.name)+' — متوفر '+Number(x.quantity||0)+'</option>').join("");
+ const form=can("maintenance.create")?'<div class="panel"><h2>استلام جهاز للصيانة</h2><div class="formgrid"><div><label>اسم العميل</label><input id="mName"></div><div><label>الهاتف</label><input id="mPhone"></div><div class="field full"><label>العطل</label><textarea id="mFault"></textarea></div><div class="field full"><label>السعر الإجمالي للصيانة بالدولار $</label><input id="mPrice" type="number" min="0" step=".01" placeholder="اكتب السعر الذي سيدفعه الزبون"></div><div class="field full"><label style="display:flex;align-items:center;gap:9px"><input id="mRepairOnly" type="checkbox" style="width:20px;height:20px"> أجرة تصليح فقط — بدون قطع (المبلغ كله ربح صافي)</label></div><div class="field full" id="mPartsPanel"><h3>القطع المستخدمة من مخزون الصيانة</h3><div class="formgrid"><div><label>اختار القطعة</label><select id="mPartProduct"><option value="">اختار قطعة</option>'+stockOptions+'</select></div><div><label>الكمية</label><input id="mPartQty" type="number" min=".01" step=".01" value="1"></div></div><button class="btn ghost" type="button" id="mAddPart" style="margin-top:8px">＋ إضافة القطعة</button><div id="mPartCart" class="notice" style="margin-top:10px">ما أضفت قطع بعد.</div></div></div><button class="btn" id="saveMaint">حفظ طلب الصيانة</button><div id="mMsg" class="msg"></div></div>':'';
+ h.innerHTML=form+listHtml;
+ let partsCart=[];
+ const drawParts=()=>{
+  const box=$("mPartCart");if(!box)return;
+  box.innerHTML=partsCart.length?partsCart.map((x,i)=>'<div class="actions" style="justify-content:space-between"><span>'+esc(x.name)+' × '+x.quantity+' — كلفة $'+(x.unit_cost_usd*x.quantity).toFixed(2)+'</span><button type="button" class="btn red" data-mpart-remove="'+i+'">حذف</button></div>').join(""):'ما أضفت قطع بعد.';
+  box.querySelectorAll("[data-mpart-remove]").forEach(b=>b.onclick=()=>{partsCart.splice(Number(b.dataset.mpartRemove),1);drawParts()});
+ };
+ if($("mRepairOnly"))$("mRepairOnly").onchange=()=>{$("mPartsPanel").classList.toggle("hidden",$("mRepairOnly").checked);if($("mRepairOnly").checked){partsCart=[];drawParts()}};
+ if($("mAddPart"))$("mAddPart").onclick=()=>{
+  const sel=$("mPartProduct"),opt=sel.selectedOptions[0],qty=Number($("mPartQty").value);
+  if(!opt?.value)return msg("mMsg","اختار قطعة من مخزون الصيانة");
+  if(!Number.isFinite(qty)||qty<=0)return msg("mMsg","أدخل كمية صحيحة");
+  const available=Number(opt.dataset.available||0),already=partsCart.filter(x=>x.product_id===opt.value).reduce((n,x)=>n+x.quantity,0);
+  if(qty+already>available)return msg("mMsg","الكمية المطلوبة أكبر من المتوفر ("+available+")");
+  const old=partsCart.find(x=>x.product_id===opt.value);
+  if(old)old.quantity+=qty;else partsCart.push({product_id:opt.value,name:opt.textContent.split(" — متوفر")[0],quantity:qty,unit_cost_usd:Number(opt.dataset.cost||0)});
+  $("mPartQty").value="1";drawParts();msg("mMsg","تمت إضافة القطعة",true);
+ };
+ if($("saveMaint"))$("saveMaint").onclick=async()=>{
+  const b=$("saveMaint");b.disabled=true;
+  try{
+   const name=$("mName").value.trim(),fault=$("mFault").value.trim(),price=Number($("mPrice").value),repairOnly=$("mRepairOnly").checked;
+   if(!name||!fault)throw Error("اسم العميل ووصف العطل مطلوبان");
+   if(!Number.isFinite(price)||price<0||$("mPrice").value.trim()==="")throw Error("أدخل السعر الإجمالي للصيانة");
+   if(repairOnly&&partsCart.length)throw Error("أجرة التصليح فقط لا تتضمن قطعاً");
+   if(!repairOnly&&!partsCart.length)throw Error("اختار قطعة واحدة على الأقل أو فعّل أجرة تصليح فقط");
+   const {data,error}=await db.rpc("create_maintenance_order",{p_branch_id:branchId,p_customer_name:name,p_customer_phone:$("mPhone").value.trim(),p_fault_description:fault,p_total_price_usd:price,p_repair_only:repairOnly,p_parts:partsCart.map(({product_id,quantity})=>({product_id,quantity}))});
+   if(error)throw error;
+   msg("mMsg","تم حفظ طلب الصيانة",true);
+   await maintenancePage(h);
+  }catch(e){msg("mMsg",e.message)}finally{b.disabled=false}
+ };
+ h.querySelectorAll("[data-maint-toggle]").forEach(b=>b.onclick=()=>{const detail=$("maint-detail-"+b.dataset.maintToggle);if(!detail)return;const opening=detail.classList.contains("hidden");detail.classList.toggle("hidden");b.setAttribute("aria-expanded",String(opening));b.textContent=b.textContent.replace(opening?"＋":"−",opening?"−":"＋")});
+ h.querySelectorAll("[data-maint-save]").forEach(b=>b.onclick=async()=>{const id=b.dataset.maintSave,select=h.querySelector('[data-maint-status="'+id+'"]'),status=select?.value;if(!can("maintenance.manage")||!canRead)return;b.disabled=true;try{const {error}=await db.from("maintenance").update({status,updated_at:new Date().toISOString()}).eq("id",id).eq("branch_id",branchId);if(error)throw error;await maintenancePage(h)}catch(e){alert(e.message)}finally{b.disabled=false}});
+}
+async function topupsPage(h){
+ if(!can("topups.view")&&!can("topups.create"))throw Error("لا تملك صلاحية التعبئة");
+ if(!branchId)throw Error("اختار فرعاً أولاً");
+ const [{data:r,error},{data:fx,error:fxError}]=await Promise.all([db.from("topups").select("*").eq("branch_id",branchId).order("created_at",{ascending:false}).limit(300),db.from("app_fx_rate").select("lbp_per_usd").eq("singleton",true).maybeSingle()]);
+ if(error)throw error;if(fxError)throw fxError;
+ let activeCategory="dollars";
+ const labels={dollars:"بيع دولارات",months:"بيع أشهر",cards:"بيع كروت"};
+ const render=()=>{
+  const rows=(r||[]).filter(x=>activeCategory==="dollars"?x.category==="dollars"||x.category==="days":(x.category||"cards")===activeCategory);
+  const form=can("topups.create")?'<div class="panel"><div class="sectionhead"><h2>تسجيل '+labels[activeCategory]+'</h2><span class="tag">'+(activeCategory==="cards"?"بطاقات الشحن":activeCategory==="dollars"?"تعبئة دولارات":"باقات شهرية")+'</span></div><div class="formgrid"><div><label>الشركة</label><select id="tProvider"><option value="Alfa">Alfa</option><option value="Touch">Touch</option></select></div>'+
+   (activeCategory==="months"?'<div><label>مدة الباقة</label><select id="tMonths"><option value="1">1 شهر</option><option value="2">2 أشهر</option><option value="3">3 أشهر</option><option value="4">4 أشهر</option><option value="5">5 أشهر</option><option value="6">6 أشهر</option><option value="7">7 أشهر</option><option value="8">8 أشهر</option><option value="9">9 أشهر</option><option value="10">10 أشهر</option><option value="11">11 أشهر</option><option value="12">12 أشهر</option></select></div>':'')+
+    (activeCategory==="dollars"?'<div><label>قيمة التعبئة</label><select id="tAmount"><option value="2">$2</option><option value="3">$3</option></select></div>':activeCategory==="cards"?'<div><label>عدد الكروت</label><input id="tQty" type="number" min="1" step="1" placeholder="اكتب عدد الكروت"></div>':'')+
+   '<div><label>عملة الكلفة</label><select id="tCostCurrency"><option value="USD">دولار</option><option value="LBP">ليرة لبنانية (بالآلاف)</option></select></div><div><label>كلفة العملية / الوحدة</label><input id="tCost" type="number" min="0" step=".01" value="0"></div>'+(activeCategory==="cards"?'<div><label>سعر بيع الوحدة ل.ل (بالآلاف)</label><input id="tSell" type="number" min="0" step="1" value="0" placeholder="مثلاً 100 = 100,000">':'<div><label>سعر البيع المحدّد</label><input id="tSellDisplay" type="text" readonly value="'+(activeCategory==="dollars"?(Number(2)*100000).toLocaleString("en-US")+' ل.ل':'300,000 ل.ل لكل شهر')+'"></div>')+'<div><label>الدفع بالدولار $</label><input id="tPayUsd" type="number" min="0" step=".01" value="0"></div><div><label>الدفع بالليرة LBP (بالآلاف)</label><input id="tPayLbp" type="number" min="0" step="1" value="0" placeholder="مثلاً 100 = 100,000"></div></div><div class="notice" id="tTotals" style="margin-top:12px">الإجمالي: مبيع 0 ل.ل</div><button class="btn green" id="saveTopup" style="margin-top:12px">حفظ العملية</button><div id="tMsg" class="msg"></div></div>':'';
+  h.innerHTML='<div class="panel"><div class="sectionhead"><h2>أقسام التعبئة</h2><span class="muted">كل نوع بسجل مستقل</span></div><div class="actions">'+Object.keys(labels).map(k=>'<button type="button" class="btn '+(k===activeCategory?'':'ghost')+'" data-topup-cat="'+k+'">'+labels[k]+'</button>').join("")+'</div></div>'+form+
+     '<div class="panel"><div class="sectionhead"><h2>سجل '+labels[activeCategory]+'</h2><span class="tag">'+rows.length+' عملية</span></div><div class="tablewrap"><table><thead><tr><th>الشركة</th><th>التفاصيل</th><th>الكمية</th><th>الكلفة $</th><th>المبيع</th><th>الربح</th><th>التاريخ</th></tr></thead><tbody>'+
+      (rows.length?rows.map(x=>{const details=activeCategory==="dollars"?(x.category==="days"?Number(x.days_count||0)+" يوم":"تعبئة $"+Number(x.card_amount_usd||0).toFixed(2)):activeCategory==="months"?(Number(x.months_count||0)===12?"12 شهر":Number(x.months_count||0)+" شهر"):"كرت";const costValue=Number(x.cost_usd||0),costLbpValue=Number(x.cost_lbp||0),saleValue=Number(x.sell_price_lbp||0),saleText=x.paid_usd!=null?saleValue.toLocaleString("en-US")+" ل.ل<div class=\"muted\">المقبوض: $"+Number(x.paid_usd||0).toFixed(2)+" + "+Number(x.paid_lbp||0).toLocaleString("en-US")+" ل.ل</div>":x.sell_currency==="LBP"?saleValue.toLocaleString("en-US")+" ل.ل":"$"+Number(x.sell_price_usd||0).toFixed(2),profitText=x.exchange_rate?"$"+(saleValue/Number(x.exchange_rate)-costValue-costLbpValue/Number(x.exchange_rate)).toFixed(2):x.sell_currency==="USD"?"$"+(Number(x.sell_price_usd||0)-costValue).toFixed(2):"—";return '<tr><td>'+esc(x.provider)+'</td><td>'+details+'</td><td>'+Number(x.quantity||1)+'</td><td>'+(costLbpValue?costLbpValue.toLocaleString("en-US")+" ل.ل":"$"+costValue.toFixed(2))+'</td><td>'+saleText+'</td><td>'+profitText+'</td><td>'+new Date(x.created_at).toLocaleString("ar-LB")+'</td></tr>'}).join(""):'<tr><td colspan="7" class="muted">ما في عمليات مسجّلة</td></tr>')+
+    '</tbody></table></div></div>';
+  h.querySelectorAll("[data-topup-cat]").forEach(b=>b.onclick=()=>{activeCategory=b.dataset.topupCat;render()});
+  const cost=$("tCost"),costCurrency=$("tCostCurrency"),sell=$("tSell"),qty=$("tQty"),monthsInput=$("tMonths"),amountInput=$("tAmount"),totals=$("tTotals"),payUsd=$("tPayUsd"),payLbp=$("tPayLbp");
+  const updateTotals=()=>{if(!totals)return;const q=activeCategory==="cards"?(Number(qty?.value)||0):1,rawCost=(Number(cost?.value)||0)*q,costUsd=costCurrency?.value==="USD"?rawCost:0,costLbp=costCurrency?.value==="LBP"?rawCost*1000:0,unitSell=activeCategory==="dollars"?Number(amountInput?.value||2)*100000:activeCategory==="months"?Number(monthsInput?.value||1)*300000:Number(sell?.value||0)*1000,v=activeCategory==="cards"?unitSell*q:unitSell,rate=Number(fx?.lbp_per_usd||0),usd=Math.max(0,Number(payUsd?.value)||0),lbp=Math.max(0,Number(payLbp?.value)||0)*1000,paid=usd*rate+lbp,diff=v-paid;let status=rate>0?(diff>0?" · المتبقي "+Math.ceil(diff).toLocaleString("en-US")+" ل.ل":diff<0?" · زيادة الدفع "+Math.round(-diff).toLocaleString("en-US")+" ل.ل":" · مدفوع بالكامل"):" · اعتمد سعر الصرف من الإعدادات";totals.textContent="الإجمالي: الكلفة "+(costCurrency?.value==="USD"?"$"+rawCost.toFixed(2):costLbp.toLocaleString("en-US")+" ل.ل")+" · مبيع "+v.toLocaleString("en-US")+" ل.ل · المقبوض $"+usd.toFixed(2)+" + "+lbp.toLocaleString("en-US")+" ل.ل"+status};
+  [cost,costCurrency,sell,qty,monthsInput,amountInput,payUsd,payLbp].filter(Boolean).forEach(el=>el.addEventListener("input",updateTotals));updateTotals();
+  if(!$("saveTopup"))return;
+  $("saveTopup").onclick=async()=>{
+   const b=$("saveTopup");b.disabled=true;
+   try{
+    const quantity=activeCategory==="cards"?Number($("tQty").value):1;
+    const rawCost=Number($("tCost").value),costCurrency=$("tCostCurrency").value,unitCost=costCurrency==="USD"?rawCost:0,unitCostLbp=costCurrency==="LBP"?rawCost*1000:0,unitSell=activeCategory==="dollars"?Number($("tAmount").value)*100000:activeCategory==="months"?Number($("tMonths").value)*300000:Number($("tSell").value)*1000,rate=Number(fx?.lbp_per_usd||0),paidUsd=Number($("tPayUsd").value),paidLbp=Number($("tPayLbp").value)*1000;
+    if(!Number.isInteger(quantity)||quantity<1)throw Error("أدخل كمية صحيحة");
+    if(!Number.isFinite(unitCost)||unitCost<0||!Number.isFinite(unitSell)||unitSell<0||!Number.isFinite(rate)||rate<=0||!Number.isFinite(paidUsd)||paidUsd<0||!Number.isFinite(paidLbp)||paidLbp<0)throw Error("تحقّق من الكلفة والسعر وسعر الصرف والدفعات");
+    const totalLbp=activeCategory==="cards"?unitSell*quantity:unitSell;if(paidUsd*rate+paidLbp+0.0001<totalLbp)throw Error("المبلغ المدفوع أقل من إجمالي التعبئة");
+     const phone=null;
+    const days=null;
+    const months=activeCategory==="months"?Number($("tMonths").value):null;
+    
+     const amount=activeCategory==="dollars"?Number($("tAmount").value):activeCategory==="cards"?2:0;
+    const duration=activeCategory==="dollars"?"dollar_"+amount:activeCategory==="months"?(months===12?"1_year":months+"_month"+(months===1?"":"s")):"card";
+    const {error}=await db.from("topups").insert({branch_id:branchId,provider:$("tProvider").value,category:activeCategory,phone_number:phone,days_count:days,months_count:months,duration,card_amount_usd:amount,quantity,cost_usd:unitCost*quantity,cost_lbp:unitCostLbp*quantity,sell_price_usd:0,sell_currency:"LBP",sell_price_lbp:totalLbp,paid_usd:paidUsd,paid_lbp:paidLbp,exchange_rate:rate,created_by:user.id});
+    if(error)throw error;
+    await topupsPage(h);
+    msg("tMsg","تم تسجيل العملية. سعر البيع بالليرة والدفعات محفوظة حسب المقبوض فعلياً بالدولار والليرة.",true);
+   }catch(e){msg("tMsg",e.message)}finally{b.disabled=false}
+  };
+ };
+ render();
+}
+async function purchasesPage(h){
+ if(!can("purchases.view")&&!can("purchases.create"))throw Error("لا تملك صلاحية المشتريات");
+ if(!branchId)throw Error("اختار فرعاً أولاً");
+ const [{data:prods,error:pe},{data:history,error:he},{data:fx,error:fxError}]=await Promise.all([
+  db.from("products").select("id,name,barcode,purchase_price_usd,tracking_type,is_maintenance_part").eq("active",true).order("name"),
+  db.from("purchases").select("id,purchase_number,invoice_no,total_usd,created_at,invoice_image_url,supplier:suppliers(name)").eq("branch_id",branchId).order("created_at",{ascending:false}).limit(50),
+  db.from("app_fx_rate").select("lbp_per_usd").eq("singleton",true).maybeSingle()
+ ]);
+ if(pe)throw pe;if(he)throw he;if(fxError)throw fxError;
+ h.innerHTML=(can("purchases.create")?'<div class="panel"><h2>إدخال فاتورة مشتريات</h2><div class="formgrid"><div><label>اسم المورد</label><input id="buySupplier"></div><div><label>رقم فاتورة المورد (اختياري)</label><input id="buyInvoice" placeholder="الرقم المكتوب على فاتورة المورد"></div><div><label>الصنف</label><select id="buyProduct"><option value="" selected>اكتب اسم الصنف أو اختاره من القائمة</option>'+prods.map(x=>'<option value="'+x.id+'" data-name="'+esc(x.name)+'" data-barcode="'+esc(x.barcode||"")+'" data-cost="'+x.purchase_price_usd+'" data-track="'+x.tracking_type+'" data-maintenance="'+(x.is_maintenance_part?"1":"0")+'">'+esc(x.name)+'</option>').join("")+'</select><div class="actions"><input id="buyBarcode" placeholder="باركود الصنف" autocomplete="off"><button class="btn ghost" id="scanBuyBarcode" type="button">📷 مسح باركود</button><button class="btn ghost" id="toggleBuyNewProduct" type="button">＋ صنف جديد</button></div></div><div class="field full" id="buyInvoicePhotoWrap"><label>صورة فاتورة المورد (اختياري)</label><input id="buyInvoicePhotoFile" type="file" accept="image/*" class="btn ghost" style="display:block;width:100%;max-width:100%;margin-top:8px"><img id="buyInvoicePhotoPreview" class="hidden" style="max-width:240px;max-height:180px;object-fit:contain;border-radius:10px;margin:8px 0"><div class="muted">اختار من الملفات أو المعرض أو صوّر بالكاميرا؛ بعدها بتفتح نافذة قصّ الفاتورة.</div></div><div id="buyNewProduct" class="notice hidden field full"><h3>إضافة صنف جديد</h3><label>صورة الصنف</label><input id="buyNewPhotoFile" type="file" accept="image/*" class="btn ghost" style="display:block;width:100%;max-width:100%;margin-top:8px"><img id="buyNewPhotoPreview" class="hidden" style="max-width:180px;max-height:150px;object-fit:contain;border-radius:10px;margin:8px 0"><div id="buyPhotoMsg" class="msg">الصورة للحفظ والتعرّف عليها لاحقاً عند البيع. اكتب اسم الصنف يدوياً.</div><label>اسم الصنف</label><input id="buyNewName"><label>الباركود</label><div class="actions"><input id="buyNewBarcode"><button class="btn ghost" id="scanBuyNewBarcode" type="button">📷 مسح</button></div><label>التصنيف</label><input id="buyNewCategory"><label style="display:flex;align-items:center;gap:10px"><input id="buyNewIsPhone" type="checkbox" style="width:20px;height:20px"> هيدا تلفون وبدنا نسجّل IMEI لكل قطعة</label><label style="display:flex;align-items:center;gap:10px;margin-top:10px"><input id="buyNewMaintenancePart" type="checkbox" style="width:20px;height:20px"> قطعة صيانة</label><label>سعر البيع $</label><input id="buyNewSell" type="number" min="0" step=".01" placeholder="أدخل سعر البيع (اختياري)"><button class="btn" id="createBuyNewProduct" type="button">حفظ واختيار الصنف</button><div id="buyNewMsg" class="msg"></div></div><div class="field full"><label for="buyIsPhone" style="display:flex;align-items:center;gap:7px;margin:5px 0"><input id="buyIsPhone" type="checkbox" style="width:15px;height:15px;min-width:15px;padding:0;margin:0"> <span>IMEI — تلفون أو جهاز برقم مستقل لكل قطعة</span></label><div class="muted">علّم المربع إذا الصنف تلفون أو جهاز.</div></div><div id="buyPhoneDetails" class="hidden field full"><div class="field full"><label>المواصفات</label><textarea id="buySpecifications" rows="2" placeholder="مثلاً: 256GB، 8GB RAM، لون أسود، Dual SIM" style="min-height:58px"></textarea></div><div><label>حالة الصنف</label><select id="buyCondition"><option value="new">جديد</option><option value="used">مستعمل</option></select></div><div class="field full hidden" id="buyRepairWrap"><label>شو مصلّح فيه؟</label><textarea id="buyRepairNotes" rows="2" placeholder="اكتب التصليحات أو القطع التي تم تبديلها" style="min-height:58px"></textarea></div></div><div><label>الكمية</label><input id="buyQty" type="number" min=".01" step=".01" placeholder="اكتب الكمية"></div><div><label>نوع المخزون</label><div id="buyStockDestinationLabel" class="notice">اختار الصنف أولاً</div><div class="muted">بيتحدد تلقائياً حسب خانة «قطعة صيانة» المحفوظة على الصنف.</div></div><div><label>كلفة الوحدة $</label><input id="buyCost" type="number" min="0" step=".01" placeholder="أدخل سعر الكلفة"></div><div class="field full" id="buyIdentifiersWrap" style="display:none"><label>IMEI / Serial — رقم كل قطعة بسطر</label><textarea id="buyIdentifiers" placeholder="أدخل رقماً واحداً بكل سطر"></textarea><div class="actions"><button class="btn ghost" id="scanBuyIdentifier" type="button">📷 مسح IMEI / Serial</button></div></div></div><div class="actions"><button class="btn ghost" id="buyAdd" type="button">إضافة الصنف</button></div><div id="buyCart"></div><button class="btn green" id="buySave" type="button">حفظ الفاتورة وزيادة المخزون</button><div id="buyMsg" class="msg"></div></div>':'')+'<details class="panel"><summary style="cursor:pointer;font-weight:700;padding:4px 0">سجل المشتريات (آخر 50 فاتورة) — اضغط على الفاتورة لعرض التفاصيل والصورة</summary><div class="purchase-history-list">'+history.map(x=>'<details class="notice purchase-history-item" style="margin:8px 0"><summary style="cursor:pointer;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><strong>فاتورة مشتريات رقم '+esc(x.purchase_number||"—")+'</strong><span>'+esc(x.supplier?.name||"—")+'</span><span>$'+Number(x.total_usd||0).toFixed(2)+'</span><small>'+new Date(x.created_at).toLocaleString("ar-LB")+'</small></summary><div class="purchase-history-detail" data-purchase-detail="'+esc(x.id)+'"><p class="muted">جارٍ تحميل تفاصيل الفاتورة...</p></div></details>').join("")+'</div></details>';
+ h.querySelectorAll("[data-purchase-detail]").forEach(box=>{
+  const item=history.find(x=>x.id===box.dataset.purchaseDetail);
+  const parent=box.closest("details");
+  let loaded=false;
+  parent.addEventListener("toggle",async()=>{
+   if(!parent.open||loaded)return;
+   loaded=true;
+   try{
+    const {data:lines,error}=await db.from("purchase_items").select("quantity,unit_cost_usd,line_total_usd,specifications,condition_status,repair_notes,product:products(name,barcode)").eq("purchase_id",item.id);
+    if(error)throw error;
+    box.innerHTML="";
+    const meta=document.createElement("p");
+    meta.textContent="رقم فاتورة المورد: "+(item.invoice_no||"—")+" | الإجمالي: $"+Number(item.total_usd||0).toFixed(2);
+    box.append(meta);
+    const table=document.createElement("table");
+    table.innerHTML="<thead><tr><th>الصنف</th><th>الكمية</th><th>كلفة الوحدة</th><th>الإجمالي</th></tr></thead><tbody></tbody>";
+    const tbody=table.querySelector("tbody");
+    (lines||[]).forEach(line=>{
+     const tr=document.createElement("tr");
+     [line.product?.name||"—",String(line.quantity||0),"$"+Number(line.unit_cost_usd||0).toFixed(2),"$"+Number(line.line_total_usd||0).toFixed(2)].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.append(td)});
+     tbody.append(tr);
+     if(line.specifications||line.repair_notes){const extra=document.createElement("tr"),td=document.createElement("td");td.colSpan=4;td.textContent=[line.specifications,line.repair_notes].filter(Boolean).join(" — ");extra.append(td);tbody.append(extra)}
+    });
+    const wrap=document.createElement("div");wrap.className="tablewrap";wrap.append(table);box.append(wrap);
+    if(item.invoice_image_url){
+     const heading=document.createElement("h4");heading.textContent="صورة فاتورة المورّد";box.append(heading);
+     const image=document.createElement("img");image.src=item.invoice_image_url;image.alt="صورة فاتورة المشتريات";image.loading="lazy";image.style.cssText="display:block;max-width:min(100%,420px);max-height:280px;object-fit:contain;border-radius:10px;background:#fff;cursor:zoom-in;margin:8px 0";
+     image.onclick=()=>{const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;padding:16px";const close=document.createElement("button");close.type="button";close.className="btn";close.textContent="إغلاق ✕";close.style.cssText="position:absolute;top:16px;right:16px";const full=document.createElement("img");full.src=item.invoice_image_url;full.alt="صورة فاتورة المشتريات";full.style.cssText="max-width:100%;max-height:88vh;object-fit:contain;background:#fff;border-radius:10px";close.onclick=()=>overlay.remove();overlay.onclick=e=>{if(e.target===overlay)overlay.remove()};overlay.append(close,full);document.body.append(overlay)};
+     box.append(image);
+    }else{const noImage=document.createElement("p");noImage.className="muted";noImage.textContent="ما في صورة مرفقة لهالفاتورة.";box.append(noImage)}
+   }catch(err){loaded=false;box.textContent=err.message||"تعذّر تحميل تفاصيل الفاتورة"}
+  });
+ });
+ if(!$("buyAdd"))return;
+ let buyNewModalOverlay=null,buyNewModalPlaceholder=null,buyNewModalHeading=null,buyNewModalCancel=null;
+ const closeBuyNewProductModal=()=>{
+  const panel=$("buyNewProduct");
+  if(!panel)return;
+  if(buyNewModalHeading){panel.insertBefore(buyNewModalHeading,panel.firstChild);buyNewModalHeading=null;}
+  if(buyNewModalCancel){buyNewModalCancel.remove();buyNewModalCancel=null;}
+  panel.classList.remove("buy-new-product-modal-content");
+  panel.classList.add("hidden");
+  if(buyNewModalPlaceholder?.parentNode){buyNewModalPlaceholder.parentNode.insertBefore(panel,buyNewModalPlaceholder);buyNewModalPlaceholder.remove();}
+  if(buyNewModalOverlay){buyNewModalOverlay.remove();buyNewModalOverlay=null;}
+  buyNewModalPlaceholder=null;
+ };
+ const openBuyNewProductModal=()=>{
+  const panel=$("buyNewProduct");
+  if(!panel||buyNewModalOverlay)return;
+  buyNewModalPlaceholder=document.createComment("buy-new-product-position");
+  panel.parentNode.insertBefore(buyNewModalPlaceholder,panel);
+  buyNewModalOverlay=document.createElement("div");
+  buyNewModalOverlay.className="buy-new-product-overlay";
+  const dialog=document.createElement("div");
+  dialog.className="buy-new-product-dialog";
+  const close=document.createElement("button");
+  close.type="button";close.className="btn ghost buy-new-product-close";close.textContent="إغلاق ✕";
+  close.onclick=closeBuyNewProductModal;
+  const header=document.createElement("div");header.className="buy-new-product-modal-head";
+  buyNewModalHeading=panel.querySelector("h3");if(buyNewModalHeading)header.append(buyNewModalHeading);
+  header.append(close);dialog.append(header);
+  panel.classList.remove("hidden");
+  panel.classList.add("buy-new-product-modal-content");
+  dialog.append(panel);
+  buyNewModalOverlay.append(dialog);
+  buyNewModalOverlay.addEventListener("click",e=>{if(e.target===buyNewModalOverlay)closeBuyNewProductModal();});
+  document.body.append(buyNewModalOverlay);
+  buyNewModalCancel=document.createElement("button");buyNewModalCancel.type="button";buyNewModalCancel.className="btn ghost";buyNewModalCancel.textContent="إلغاء";
+  buyNewModalCancel.onclick=closeBuyNewProductModal;
+  const createButton=$("createBuyNewProduct");
+  if(createButton?.parentNode){createButton.parentNode.insertBefore(buyNewModalCancel,createButton);}
+  panel.querySelector("#buyNewName")?.focus();
+ };
+ $("toggleBuyNewProduct").onclick=openBuyNewProductModal;
+ let buyInvoicePhotoData=null,buyInvoiceBusy=false;
+ const invoiceInputs=[$("buyInvoicePhotoFile")];
+ const handleBuyInvoicePhoto=async event=>{const input=event.currentTarget,file=input.files?.[0];if(!file||buyInvoiceBusy)return;buyInvoiceBusy=true;try{buyInvoicePhotoData=await cropImageFile(file,.75);$("buyInvoicePhotoPreview").src=buyInvoicePhotoData;$("buyInvoicePhotoPreview").classList.remove("hidden");msg("buyMsg","تم تجهيز صورة الفاتورة بعد القصّ. رح تنحفظ مع الفاتورة عند الضغط على حفظ.",true)}catch(e){if(e?.message==="تم إلغاء تعديل الصورة")msg("buyMsg","تم إلغاء القصّ. فيك تختار صورة تانية.");else{buyInvoicePhotoData=null;msg("buyMsg",e.message)}}finally{invoiceInputs.forEach(x=>x.value="");buyInvoiceBusy=false}};
+ invoiceInputs.forEach(input=>input.addEventListener("change",handleBuyInvoicePhoto));
+ let buyPhotoData=null,buyPhotoFile=null,buyNewPhotoBusy=false;
+ const buyNewPhotoInputs=[$("buyNewPhotoFile")];
+ const handleBuyNewPhoto=async event=>{const input=event.currentTarget,file=input.files?.[0];if(!file||buyNewPhotoBusy)return;buyNewPhotoBusy=true;try{buyPhotoData=await cropImageFile(file,1);buyPhotoFile=null;const img=$("buyNewPhotoPreview");img.src=buyPhotoData;img.classList.remove("hidden");msg("buyPhotoMsg","تم قصّ صورة الصنف وتجهيزها للحفظ.",true)}catch(e){if(e?.message==="تم إلغاء تعديل الصورة")msg("buyPhotoMsg","تم إلغاء القصّ. فيك تختار صورة تانية.");else{buyPhotoData=null;msg("buyPhotoMsg",e.message)}}finally{buyNewPhotoInputs.forEach(x=>x.value="");buyNewPhotoBusy=false}};
+ buyNewPhotoInputs.forEach(input=>input.addEventListener("change",handleBuyNewPhoto));
+ const compressBuyPhoto=async file=>{const img=new Image(),url=URL.createObjectURL(file);try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url});const scale=Math.min(1,480/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);return canvas.toDataURL("image/jpeg",.62)}finally{URL.revokeObjectURL(url)}};
+ $("buyBarcode").onchange=()=>{const code=$("buyBarcode").value.trim(),opt=[...$("buyProduct").options].find(o=>o.dataset.barcode&&o.dataset.barcode.toLowerCase()===code.toLowerCase());if(!opt){$("buyProduct").value="";$("buyProduct").dispatchEvent(new Event("change"));return msg("buyMsg","ما لقيت صنف بهالباركود. فيك تنشئ صنف جديد.")}$("buyProduct").value=opt.value;$("buyProduct").dispatchEvent(new Event("change"));msg("buyMsg","تم اختيار الصنف بالباركود",true)};
+ $("scanBuyBarcode").onclick=()=>scanBarcode(code=>{$("buyBarcode").value=code;$("buyBarcode").dispatchEvent(new Event("change"))},"buyMsg");
+ let buyNewDuplicateCheck=0,buyNewDuplicateFound=false,buyNewSaving=false;
+ const checkBuyNewProductDuplicate=async()=>{
+  const checkId=++buyNewDuplicateCheck,name=$("buyNewName").value.trim(),barcode=$("buyNewBarcode").value.trim();
+  buyNewDuplicateFound=false;$("createBuyNewProduct").disabled=true;
+  if(!name&&!barcode){msg("buyNewMsg","");$("createBuyNewProduct").disabled=buyNewSaving;return false}
+  try{
+   const {data:catalog,error}=await db.from("products").select("id,name,barcode").limit(1500);
+   if(error)throw error;
+   if(checkId!==buyNewDuplicateCheck)return false;
+   const norm=v=>String(v||"").trim().toLocaleLowerCase("ar");
+   const sameCode=barcode?(catalog||[]).find(p=>norm(p.barcode)===norm(barcode)):null;
+   const sameName=name?(catalog||[]).find(p=>norm(p.name)===norm(name)):null;
+   const duplicate=sameCode||sameName;
+   if(duplicate){buyNewDuplicateFound=true;msg("buyNewMsg","⛔ "+(sameCode?"الباركود "+barcode:"اسم الصنف "+name)+" مسجّل من قبل مع الصنف «"+duplicate.name+"». تم إيقاف الإضافة؛ اختار الصنف الموجود من القائمة بدل إنشاء نسخة ثانية.");return true}
+   msg("buyNewMsg",barcode?"الباركود غير مسجّل، فيك تكمّل.":"");return false;
+  }catch(e){
+   if(checkId!==buyNewDuplicateCheck)return false;
+   buyNewDuplicateFound=true;msg("buyNewMsg","تعذّر التأكد من عدم التكرار. تم إيقاف الإضافة قبل نجاح الفحص: "+e.message);return true;
+  }finally{if(checkId===buyNewDuplicateCheck)$("createBuyNewProduct").disabled=buyNewDuplicateFound||buyNewSaving}
+ };
+ $("buyNewBarcode").addEventListener("input",()=>checkBuyNewProductDuplicate());
+ $("buyNewBarcode").addEventListener("change",()=>checkBuyNewProductDuplicate());
+ $("buyNewName").addEventListener("input",()=>checkBuyNewProductDuplicate());
+ $("buyNewName").addEventListener("change",()=>checkBuyNewProductDuplicate());
+ $("scanBuyNewBarcode").onclick=()=>scanBarcode(code=>{$("buyNewBarcode").value=code;$("buyNewBarcode").focus();checkBuyNewProductDuplicate()},"buyNewMsg");
+ $("createBuyNewProduct").onclick=async()=>{const b=$("createBuyNewProduct");buyNewSaving=true;b.disabled=true;try{if(!can("products.manage")&&!can("purchases.create"))throw Error("تحتاج صلاحية المشتريات لإضافة صنف جديد");const duplicate=await checkBuyNewProductDuplicate();if(duplicate||buyNewDuplicateFound)throw Error("الصنف موجود مسبقاً. تم منع الإضافة.");const name=$("buyNewName").value.trim(),track=$("buyNewIsPhone").checked?"imei":"quantity";if(!name)throw Error("اسم الصنف مطلوب");const result=await call("create_pos_product",{p_branch_id:branchId,p_name:name,p_barcode:$("buyNewBarcode").value.trim()||null,p_category:$("buyNewCategory").value.trim()||null,p_tracking_type:track,p_protector_type:null,p_purchase_price_usd:0,p_sell_price_usd:Number($("buyNewSell").value)||0,p_opening_quantity:0,p_is_maintenance_part:$("buyNewMaintenancePart").checked});if(!result?.product_id)throw Error("لم يتم إنشاء الصنف");if(buyPhotoData){const {error:photoError}=await db.from("products").update({image_url:buyPhotoData}).eq("id",result.product_id);if(photoError)msg("buyPhotoMsg","تم إنشاء الصنف، لكن لم تُحفظ الصورة بسبب صلاحيات التخزين.")}const {data:p,error}=await db.from("products").select("id,name,barcode,purchase_price_usd,tracking_type,is_maintenance_part").eq("id",result.product_id).single();if(error)throw error;const o=document.createElement("option");o.value=p.id;o.dataset.name=p.name;o.dataset.barcode=p.barcode||"";o.dataset.cost=p.purchase_price_usd;o.dataset.newProduct="1";o.dataset.track=p.tracking_type;o.dataset.maintenance=p.is_maintenance_part?"1":"0";o.textContent=p.name;$("buyProduct").append(o);$("buyProduct").value=p.id;$("buyCost").value="";$("buyIsPhone").checked=["imei","serial"].includes(track);$("buyIsPhone").disabled=["imei","serial"].includes(track);$("buyPhoneDetails").classList.toggle("hidden",!$("buyIsPhone").checked);$("buyIdentifiersWrap").style.display=$("buyIsPhone").checked?"block":"none";$("buyQty").step=$("buyIsPhone").checked?"1":".01";closeBuyNewProductModal();msg("buyNewMsg","تم إنشاء الصنف واختياره. أكمل فاتورة الشراء وأدخل IMEI لكل قطعة.",true);}catch(e){msg("buyNewMsg",e.message)}finally{buyNewSaving=false;b.disabled=buyNewDuplicateFound}};
+ $("scanBuyIdentifier").onclick=()=>scanBarcode(code=>{const el=$("buyIdentifiers"),ids=el.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);if(ids.some(x=>x.toLowerCase()===code.toLowerCase()))return msg("buyMsg","الرقم مكرر");el.value=(el.value.trim()?el.value.trim()+"\\n":"")+code;$("buyQty").value=String(el.value.split(/\\r?\\n/).filter(Boolean).length);},"buyMsg");
+ let cart=[];
+ const redraw=()=>{
+  const total=cart.reduce((sum,x)=>sum+x.quantity*x.unit_cost_usd,0);
+  $("buyCart").innerHTML='<p>عدد الأصناف: '+cart.length+' — الإجمالي: $'+total.toFixed(2)+'</p>'+cart.map((x,i)=>'<div class="notice" style="margin:6px 0;display:flex;justify-content:space-between;gap:10px"><span>'+esc(x.name)+' × '+x.quantity+' — $'+(x.quantity*x.unit_cost_usd).toFixed(2)+'<br><small>'+(x.stock_destination==="maintenance"?"مخزون قطع الصيانة":"مخزون البيع العادي")+'</small></span><button class="btn red" type="button" data-remove-buy="'+i+'">حذف</button></div>').join("");
+  $("buyCart").querySelectorAll("[data-remove-buy]").forEach(b=>b.onclick=()=>{cart.splice(Number(b.dataset.removeBuy),1);redraw()});
+ };
+ $("buyProduct").onchange=()=>{const o=$("buyProduct").selectedOptions[0],selected=!!o?.value,tracked=selected&&["imei","serial"].includes(o?.dataset.track||"");$("buyCost").value=selected?(o.dataset.newProduct==="1"?"":(o.dataset.cost||"")):"";$("buyIsPhone").checked=tracked;$("buyIsPhone").disabled=tracked;$("buyStockDestinationLabel").textContent=tracked?"مخزون البيع العادي":(o.dataset.maintenance==="1"?"مخزون قطع الصيانة":"مخزون البيع العادي");$("buyPhoneDetails").classList.toggle("hidden",!tracked);$("buyIdentifiersWrap").style.display=tracked?"block":"none";$("buyIdentifiers").value="";$("buyQty").step=tracked?"1":".01"};
+ $("buyIsPhone").onchange=()=>{const checked=$("buyIsPhone").checked;$("buyStockDestinationLabel").textContent=checked?"مخزون البيع العادي":($("buyProduct").selectedOptions[0]?.dataset.maintenance==="1"?"مخزون قطع الصيانة":"مخزون البيع العادي");$("buyPhoneDetails").classList.toggle("hidden",!checked);$("buyIdentifiersWrap").style.display=checked?"block":"none";$("buyIdentifiers").value="";$("buyQty").step=checked?"1":".01";if(!checked){$("buySpecifications").value="";$("buyCondition").value="new";$("buyRepairNotes").value="";$("buyRepairWrap").classList.add("hidden")}if(checked)msg("buyMsg","أدخل رقم IMEI مستقل لكل قطعة. إذا كان للصنف مخزون قديم، رح نتحقق قبل تحويله.",true)};
+ $("buyCondition").onchange=()=>{$("buyRepairWrap").classList.toggle("hidden",$("buyCondition").value!=="used");if($("buyCondition").value!=="used")$("buyRepairNotes").value="";};
+ $("buyCost").value="";$("buyIsPhone").checked=false;$("buyIsPhone").disabled=false;$("buyPhoneDetails").classList.add("hidden");$("buyIdentifiersWrap").style.display="none";$("buyIdentifiers").value="";$("buyCondition").value="new";$("buyRepairWrap").classList.add("hidden");
+ $("buyAdd").onclick=()=>{
+  const opt=$("buyProduct").selectedOptions[0],quantity=Number($("buyQty").value),cost=Number($("buyCost").value);
+  if(!opt?.value){msg("buyMsg","اختار الصنف أو امسح الباركود أولاً");return}
+  if(!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(cost)||cost<0){msg("buyMsg","تحقّق من الكمية والكلفة");return}
+  const tracked=$("buyIsPhone").checked;const identifiers=tracked?$("buyIdentifiers").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean):[];if(tracked&&(!Number.isInteger(quantity)||identifiers.length!==quantity))return msg("buyMsg","أدخل رقم IMEI مستقل لكل قطعة وبعدد يساوي الكمية");if(!tracked&&identifiers.length)return msg("buyMsg","إذا بدك تسجّل IMEI علّم مربع IMEI أولاً");const normalized=identifiers.map(x=>x.toLowerCase());if(new Set(normalized).size!==normalized.length||identifiers.some(id=>cart.some(row=>(row.identifiers||[]).some(old=>old.toLowerCase()===id))))return msg("buyMsg","يوجد IMEI/Serial مكرر في الفاتورة");const conditionStatus=$("buyCondition").value,repairNotes=conditionStatus==="used"?$("buyRepairNotes").value.trim():"";const specifications=$("buySpecifications").value.trim();const stockDestination=tracked?"retail":(opt.dataset.maintenance==="1"?"maintenance":"retail");cart.push({product_id:opt.value,name:opt.dataset.name,quantity,unit_cost_usd:cost,stock_destination:stockDestination,specifications,condition_status:conditionStatus,repair_notes:repairNotes,...(tracked?{identifiers}:{})});$("buyIdentifiers").value="";$("buySpecifications").value="";$("buyRepairNotes").value="";$("buyCondition").value="new";$("buyRepairWrap").classList.add("hidden");
+  $("buyQty").value="";redraw();msg("buyMsg","تمت إضافة الصنف",true);
+ };
+ $("buySave").onclick=async()=>{
+  const b=$("buySave");b.disabled=true;
+  try{
+   if(!cart.length)throw Error("أضف صنفاً واحداً على الأقل");
+   const rate=Number(fx?.lbp_per_usd||0);if(!Number.isFinite(rate)||rate<=0)throw Error("اعتمد سعر الصرف من الإعدادات أولاً");
+   const result=await call("create_pos_purchase",{p_branch_id:branchId,p_supplier_name:$("buySupplier").value.trim(),p_invoice_no:$("buyInvoice").value.trim(),p_items:cart.map(({product_id,quantity,unit_cost_usd,stock_destination,identifiers,specifications,condition_status,repair_notes})=>({product_id,quantity,unit_cost_usd,stock_destination,specifications,condition_status,repair_notes,...(identifiers?{identifiers}:{})})),p_exchange_rate:rate});
+   let photoNotice="";
+   if(buyInvoicePhotoData){const {error:photoError}=await db.rpc("save_purchase_invoice_photo",{p_purchase_id:result.purchase_id,p_image:buyInvoicePhotoData});if(photoError)photoNotice=" لكن تعذّر حفظ صورة الفاتورة: "+photoError.message;}
+   msg("buyMsg","تم حفظ الفاتورة وزيادة المخزون. الإجمالي $"+Number(result.total_usd).toFixed(2)+(buyInvoicePhotoData&&!photoNotice?" — وتم حفظ صورة الفاتورة":photoNotice),!photoNotice);
+   buyInvoicePhotoData=null;
+   await purchasesPage(h);
+  }catch(e){msg("buyMsg",e.message)}finally{b.disabled=false}
+ };
+}
+
+async function auditPage(h){
+ if(!perms.has("audit.view"))throw Error("هذا القسم خاص وغير متاح لهذا الحساب");
+ const {data:rows,error}=await db.from("audit_log").select("id,actor_user_id,action,target_type,target_id,details,created_at").order("created_at",{ascending:false}).limit(300);if(error)throw error;
+ const ids=[...new Set((rows||[]).map(x=>x.actor_user_id).filter(Boolean))];let actors={};if(ids.length){const {data,error}=await db.from("profiles").select("id,full_name,username").in("id",ids);if(error)throw error;actors=Object.fromEntries((data||[]).map(x=>[x.id,x.full_name||x.username||x.id]));}
+ let branchNames={},productNames={};try{const [br,pr]=await Promise.all([db.from("branches").select("id,name"),db.from("products").select("id,name")]);if(!br.error)branchNames=Object.fromEntries((br.data||[]).map(x=>[x.id,x.name]));if(!pr.error)productNames=Object.fromEntries((pr.data||[]).map(x=>[x.id,x.name]));}catch(_){}
+ const tableLabels={products:"الأصناف",branch_stock:"كميات المخزون بالفروع",sales:"فواتير المبيعات",sale_items:"تفاصيل المبيعات",purchases:"فواتير المشتريات",purchase_items:"تفاصيل المشتريات",expenses:"المصاريف",cash_transactions:"حركات الصندوق",topups:"عمليات التعبئة",maintenance:"طلبات الصيانة",branches:"الفروع",profiles:"حسابات المستخدمين",user_branches:"تعيين المستخدمين للفروع",user_permissions:"صلاحيات المستخدمين",product_units:"أرقام IMEI والسيريال",pos_returns:"المرتجعات",app_fx_rate:"سعر الصرف العام",fx_rate_change_requests:"طلبات تعديل سعر الصرف",daily_cash_registers:"أرصدة الصندوق اليومية",suppliers:"الموردون",sale_payments:"دفعات المبيعات"};
+ const actions={insert:"إضافة",update:"تعديل",delete:"حذف",account:"حساب",approve_return:"اعتماد مرتجع",set_initial_fx_rate:"تثبيت سعر الصرف لأول مرة",request_app_fx_rate_change:"طلب تعديل سعر الصرف",review_app_fx_rate_change:"مراجعة طلب تعديل سعر الصرف"};
+ const labels={name:"اسم الصنف",active:"الحالة",barcode:"الباركود",category:"التصنيف",image_url:"الصورة",tracking_type:"طريقة تتبّع المخزون",protector_type:"نوع الحماية",sell_price_usd:"سعر البيع بالدولار",purchase_price_usd:"سعر الشراء بالدولار",branch_id:"الفرع",quantity:"الكمية",price:"السعر",amount:"المبلغ",currency:"العملة",description:"الوصف",invoice_no:"رقم الفاتورة",status:"الحالة",reviewed_by:"راجعه / اتخذ القرار",reviewed_at:"تاريخ المراجعة",recorded_by:"سجّله المستخدم",phone:"الهاتف",username:"اسم المستخدم",full_name:"الاسم",role:"الصلاحية",email:"البريد الإلكتروني",direction:"اتجاه الحركة",duration:"المدة",provider:"الشركة",cost_usd:"الكلفة بالدولار",sell_price_lbp:"سعر البيع بالليرة",months_count:"عدد الأشهر",days_count:"عدد الأيام",notes:"ملاحظات"};
+ const clean=v=>{if(Array.isArray(v))return v.map(clean);if(v&&typeof v==="object"){const o={};for(const [k,x] of Object.entries(v))o[k]=(["image_url","invoice_image_url","photo_url","avatar_url"].includes(k.toLowerCase())&&typeof x==="string"&&x.startsWith("data:image/"))?"[الصورة محفوظة]":clean(x);return o;}return typeof v==="string"&&v.startsWith("data:image/")?"[الصورة محفوظة]":v;};
+ const val=(k,v)=>{if(v==null||v==="")return "—";if(k==="branch_id")return branchNames[v]||"فرع غير معروف";if(k==="product_id")return productNames[v]||"صنف غير معروف";if(k==="active")return v?"نشط":"غير نشط";if(k==="status")return ({pending:"بانتظار المراجعة",approved:"تمت الموافقة",rejected:"مرفوض",completed:"مكتمل",cancelled:"ملغى"})[v]||String(v);if(k==="reviewed_by"||k==="recorded_by"||k==="actor_user_id")return actors[v]||"مستخدم غير معروف";if(k==="reviewed_at"||k==="created_at")return new Date(v).toLocaleString("ar-LB");if(k==="tracking_type")return ({quantity:"كمية",imei:"IMEI",serial:"Serial"})[v]||String(v);if(k==="protector_type")return ({standard:"عادي",machine_cut:"قصّ ماكينة"})[v]||String(v);if(["image_url","invoice_image_url","photo_url","avatar_url"].includes(k))return "الصورة محفوظة";if(typeof v==="boolean")return v?"نعم":"لا";if(typeof v==="number"&&/price|amount|cost|usd|lbp/i.test(k))return v.toLocaleString("en-US",{maximumFractionDigits:2});if(typeof v==="object")return JSON.stringify(clean(v));return String(v);};
+ const snapshot=o=>{if(!o||typeof o!=="object")return '<p class="muted">لا توجد بيانات</p>';return '<div style="display:grid;gap:7px">'+Object.entries(clean(o)).filter(([k])=>!["id","created_by","created_at","updated_at","updated_by"].includes(k)).map(([k,v])=>'<div style="display:flex;justify-content:space-between;gap:12px;padding:8px;border-bottom:1px solid var(--border,#334155)"><span class="muted">'+esc(labels[k]||k)+'</span><b style="text-align:left;overflow-wrap:anywhere">'+esc(val(k,v))+'</b></div>').join("")+'</div>';};
+ let currentTarget="";const summary=(a,b)=>{if(!a)return "إضافة "+(tableLabels[currentTarget]||"سجل")+" جديد.";if(!b)return "حذف "+(tableLabels[currentTarget]||"السجل")+".";const keys=[...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>!["id","created_at","created_by","updated_at","updated_by","image_url","invoice_image_url","photo_url","avatar_url"].includes(k));const changed=keys.filter(k=>JSON.stringify(a[k]??null)!==JSON.stringify(b[k]??null));if(currentTarget==="pos_returns"&&a.status==="pending"&&b.status==="rejected")return "تم رفض طلب المرتجع. "+(b.reviewed_at?"تاريخ القرار: "+val("reviewed_at",b.reviewed_at):"")+(b.reviewed_by?" · راجع الطلب: "+val("reviewed_by",b.reviewed_by):"");if(currentTarget==="pos_returns"&&a.status==="pending"&&b.status==="approved")return "تمت الموافقة على المرتجع وتسجيله."+(b.reviewed_by?" · راجع الطلب: "+val("reviewed_by",b.reviewed_by):"");if(currentTarget==="app_fx_rate"&&!a&&b)return "تم تثبيت سعر الصرف الأساسي: "+(b.rate??b.exchange_rate??"");return changed.length?changed.slice(0,8).map(k=>(labels[k]||k)+": «"+val(k,a[k])+"» ← «"+val(k,b[k])+"»").join(" · "):"تم تحديث بيانات "+(tableLabels[currentTarget]||"السجل")+"؛ ما في اختلاف ظاهر بالحقول المسجّلة.";};
+ h.innerHTML='<div class="panel"><div class="sectionhead"><h2>سجلّ الرقابة السري</h2><span class="tag">لصاحب الصلاحية فقط</span></div><p class="muted">يسجّل تلقائياً التغييرات التي تصل إلى قاعدة البيانات، بما فيها تغييرات المدير. السجل غير قابل للتعديل أو الحذف من التطبيق.</p><div class="formgrid"><div><label>بحث باسم الجدول أو المستخدم أو رقم السجل</label><input id="auditSearch" placeholder="اكتب للبحث..."></div><div><label>نوع العملية</label><select id="auditAction"><option value="">كل العمليات</option><option value="insert">إضافة</option><option value="update">تعديل</option><option value="delete">حذف</option></select></div><div><label>من تاريخ</label><input id="auditFrom" type="date"></div><div><label>إلى تاريخ</label><input id="auditTo" type="date"></div></div><div class="actions"><button class="btn ghost" id="auditRefresh">تحديث السجل</button><span class="muted" id="auditCount"></span></div></div><div id="auditRows"></div>';
+ const draw=()=>{const q=$("auditSearch").value.trim().toLowerCase(),act=$("auditAction").value,from=$("auditFrom").value,to=$("auditTo").value;const filtered=(rows||[]).filter(x=>{const who=actors[x.actor_user_id]||"عملية نظام",day=String(x.created_at||"").slice(0,10),target=tableLabels[x.target_type]||x.target_type,action=actions[x.action]||x.action;return (!q||(who+" "+target+" "+action+" "+(x.target_id||"")).toLowerCase().includes(q))&&(!act||x.action===act)&&(!from||day>=from)&&(!to||day<=to);});$("auditCount").textContent="عدد السجلات: "+filtered.length+" من آخر "+(rows||[]).length;$("auditRows").innerHTML=filtered.length?filtered.map(x=>{const who=actors[x.actor_user_id]||"النظام / عملية داخلية",d=x.details||{};currentTarget=x.target_type;return '<div class="panel"><div class="sectionhead"><b>'+esc(actions[x.action]||"عملية نظام")+' — '+esc(tableLabels[x.target_type]||x.target_type)+'</b><span class="tag">'+esc(new Date(x.created_at).toLocaleString("ar-LB"))+'</span></div><div class="muted">المستخدم: '+esc(who)+' · القسم: '+esc(tableLabels[x.target_type]||x.target_type)+'</div><div style="margin:12px 0;padding:12px;border-radius:10px;background:var(--surface-2,rgba(127,127,127,.10))"><b>ملخّص التغيير</b><p style="margin:6px 0 0">'+esc(summary(d.before,d.after))+'</p></div><details><summary>تفاصيل إضافية قبل وبعد التغيير (للمراجعة التقنية)</summary><div class="formgrid" style="margin-top:12px"><div><label>قبل التعديل</label>'+snapshot(d.before)+'</div><div><label>بعد التعديل</label>'+snapshot(d.after)+'</div></div></details></div>';}).join(""):'<div class="panel notice">ما في سجلات مطابقة للبحث.</div>';};
+ ["auditSearch","auditAction","auditFrom","auditTo"].forEach(id=>$(id).addEventListener(id==="auditSearch"?"input":"change",draw));$("auditRefresh").onclick=()=>renderPage("audit");draw();
+}
+
+function printPOSDocument(type,format,head,items,payments=[]){
+ const win=window.open("","_blank","width=900,height=700");
+ if(!win){alert("اسمح بفتح النوافذ المنبثقة حتى تقدر تطبع الفاتورة.");return}
+ const escPrint=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const sale=type==="sale",receipt=format==="receipt";
+ const title=sale?"فاتورة مبيعات":"فاتورة مشتريات";
+ const brandName=appBranding?.app_name||"";
+ const storeAddress=appBranding?.store_address||"";
+ const storePhone=appBranding?.store_phone||"";
+ const contactLine=[storeAddress?"العنوان: "+storeAddress:"",storePhone?"هاتف: "+storePhone:""].filter(Boolean).join("  |  ");
+ const contactHtml=contactLine?'<div class="brand-contact">'+escPrint(contactLine)+'</div>':"";
+ const logo=appBranding?.logo_data_url?'<img class="logo" src="'+escPrint(appBranding.logo_data_url)+'" alt="">':"";
+ const words=n=>{
+  n=Math.floor(Math.abs(Number(n)||0));
+  if(!n)return "صفر";
+  const ones=["","واحد","اثنان","ثلاثة","أربعة","خمسة","ستة","سبعة","ثمانية","تسعة"];
+  const teens=["عشرة","أحد عشر","اثنا عشر","ثلاثة عشر","أربعة عشر","خمسة عشر","ستة عشر","سبعة عشر","ثمانية عشر","تسعة عشر"];
+  const tens=["","","عشرون","ثلاثون","أربعون","خمسون","ستون","سبعون","ثمانون","تسعون"];
+  const hundreds=["","مئة","مئتان","ثلاثمئة","أربعمئة","خمسمئة","ستمئة","سبعمئة","ثمانمئة","تسعمئة"];
+  const under1000=x=>{
+   let p=[];const h=Math.floor(x/100),r=x%100;if(h)p.push(hundreds[h]);
+   if(r>=10&&r<20)p.push(teens[r-10]);else{const u=r%10,t=Math.floor(r/10);if(u)p.push(ones[u]);if(t)p.push(tens[t]);}
+   return p.join(" و");
+  };
+  const parts=[],mill=Math.floor(n/1000000),th=Math.floor(n%1000000/1000),rest=n%1000;
+  if(mill)parts.push(mill===1?"مليون":mill===2?"مليونان":under1000(mill)+" مليون");
+  if(th)parts.push(th===1?"ألف":th===2?"ألفان":under1000(th)+" ألف");
+  if(rest)parts.push(under1000(rest));
+  return parts.join(" و");
+ };
+ const totalNum=Number(head.total_usd||0),total=totalNum.toFixed(2),whole=Math.floor(totalNum),cents=Math.round((totalNum-whole)*100);
+ const amountWords="مبلغ وقدره: "+words(whole)+" دولار"+(cents?" و"+words(cents)+" سنتاً":"")+" فقط لا غير";
+ const rows=(items||[]).map((x,i)=>{
+  const serial=sale?(x.serial_number||x.imei||x.product?.imei||""):(x.serial_number||x.imei||"");
+  return '<tr><td class="num">'+(i+1)+'</td><td class="item">'+escPrint(x.product?.name||x.description||"—")+(serial?'<div class="imei">IMEI / Serial: '+escPrint(serial)+'</div>':"")+'</td><td class="qty">'+escPrint(x.quantity||0)+'</td><td class="price">'+escPrint(Number(sale?x.unit_price_usd:(x.unit_cost_usd||0)).toFixed(2))+'</td><td class="line">'+escPrint(Number(x.line_total_usd||0).toFixed(2))+'</td></tr>';
+ }).join("");
+ const date=new Date(head.created_at).toLocaleDateString("ar-LB",{year:"numeric",month:"2-digit",day:"2-digit"});
+ const customer=sale?(head.customer_name||"—"):(head.supplier?.name||"—");
+ const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+
+ '*{box-sizing:border-box}html,body{margin:0;padding:0;color:#000;font-family:Arial,Tahoma,sans-serif}body{font-size:'+(receipt?'10px':'13px')+';background:#fff}.paper{width:100%;margin:0 auto}.brand{display:flex;align-items:center;justify-content:center;gap:10px;text-align:center;padding-bottom:'+(receipt?'7px':'16px')+';border-bottom:2px solid #000;margin-bottom:'+(receipt?'8px':'18px')+'}.logo{width:'+(receipt?'38px':'64px')+';height:'+(receipt?'38px':'64px')+';object-fit:contain;filter:grayscale(1)}.brand-name{font-size:'+(receipt?'14px':'21px')+';font-weight:800;color:#000;margin:0}.brand-contact{text-align:center;font-size:'+(receipt?'9px':'12px')+';font-weight:700;line-height:1.7;margin-top:4px;overflow-wrap:anywhere}.doc-title{text-align:center;font-size:'+(receipt?'13px':'20px')+';font-weight:800;margin:'+(receipt?'5px':'12px')+' 0;color:#000}.meta{display:grid;grid-template-columns:1fr 1fr;gap:'+(receipt?'4px':'9px')+';background:#fff;border:1px solid #000;border-radius:0;padding:'+(receipt?'7px':'12px')+';margin-bottom:'+(receipt?'8px':'16px')+'}.meta div{line-height:1.6}.meta b{color:#000}.meta .wide{grid-column:1/-1}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:inherit}th{background:#fff;color:#000;font-weight:800}th,td{padding:'+(receipt?'5px 2px':'10px 7px')+';border:1px solid #000;text-align:right;vertical-align:middle;overflow-wrap:anywhere}tbody tr:nth-child(even){background:#fff}.num{width:7%;text-align:center;color:#000}.item{width:43%}.qty{width:12%;text-align:center}.price{width:18%;direction:ltr;text-align:center}.line{width:20%;direction:ltr;text-align:left;font-weight:700}.imei{font-size:'+(receipt?'9px':'11px')+';font-weight:700;direction:ltr;text-align:right;margin-top:4px;overflow-wrap:anywhere}.total-box{margin-top:'+(receipt?'10px':'20px')+';padding:'+(receipt?'9px 6px':'16px 18px')+';border:2px solid #000;border-radius:0;text-align:center;background:#fff}.total-label{font-size:'+(receipt?'10px':'13px')+';color:#000;font-weight:700}.total-value{font-size:'+(receipt?'19px':'28px')+';font-weight:900;color:#000;direction:ltr;margin:'+(receipt?'3px':'6px')+' 0}.amount-words{font-size:'+(receipt?'10px':'15px')+';font-weight:800;color:#000;line-height:1.8}.foot{text-align:center;color:#000;margin-top:'+(receipt?'12px':'28px')+';padding-top:'+(receipt?'7px':'12px')+';border-top:1px dashed #000;font-size:'+(receipt?'12px':'16px')+'}.thanks{font-size:'+(receipt?'14px':'20px')+';font-weight:900;color:#000;margin-bottom:3px}@page{size:'+(receipt?'58mm auto':'A4')+';margin:'+(receipt?'3mm':'12mm')+'}@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}.paper{width:100%}}'+
+ '</style></head><body><main class="paper"><header class="brand">'+logo+'<div><h1 class="brand-name">'+escPrint(brandName)+'</h1>'+contactHtml+'</div></header><div class="doc-title">'+title+'</div><section class="meta"><div><b>رقم الفاتورة:</b> '+escPrint(sale?(head.invoice_no||head.id):("مشتريات رقم "+(head.purchase_number||"—")))+'</div><div><b>التاريخ:</b> '+escPrint(date)+'</div><div><b>رقم فاتورة المورد:</b> '+escPrint(sale?"—":(head.invoice_no||"—"))+'</div><div class="wide"><b>'+(sale?"العميل: ":"المورد: ")+'</b>'+escPrint(customer)+'</div></section><table><thead><tr><th class="num">#</th><th class="item">الصنف</th><th class="qty">الكمية</th><th class="price">سعر الوحدة $</th><th class="line">الإجمالي $</th></tr></thead><tbody>'+rows+'</tbody></table><section class="total-box"><div class="total-label">الإجمالي بالدولار الأمريكي</div><div class="total-value">$'+total+'</div><div class="amount-words">'+escPrint(amountWords)+'</div></section><footer class="foot"><div class="thanks">شكراً لثقتكم بنا</div></footer></main></body></html>';
+ win.onload=()=>setTimeout(()=>win.print(),350);
+ win.document.open();win.document.write(html);win.document.close();
+}
+async function reportsPage(h){
+ if(!can("reports.view"))throw Error("لا تملك صلاحية التقارير");
+ if(!branchId)throw Error("اختار فرعاً أولاً");
+ const [{data:s,error:se},{data:p,error:pe},{data:e,error:ee},{data:t,error:te},{data:ct,error:ce},{data:regs,error:re},{data:ret,error:retError}]=await Promise.all([
+  db.from("sales").select("*").eq("branch_id",branchId).eq("status","completed"),
+  db.from("purchases").select("id,invoice_no,total_usd,created_at,supplier:suppliers(name)").eq("branch_id",branchId),
+  db.from("expenses").select("id,description,amount,currency,status,created_at,recorded_by,recorder:profiles!expenses_recorded_by_fkey(full_name,username)").eq("branch_id",branchId),
+  db.from("topups").select("id,category,provider,duration,card_amount_usd,days_count,months_count,quantity,cost_usd,sell_price_usd,sell_price_lbp,sell_currency,paid_usd,paid_lbp,exchange_rate,created_at").eq("branch_id",branchId),
+  db.from("cash_transactions").select("id,direction,description,amount,currency,related_type,created_at").eq("branch_id",branchId),
+  db.from("daily_cash_registers").select("*").eq("branch_id",branchId).order("register_date",{ascending:true}),
+  db.from("pos_returns").select("id,return_type,quantity,identifier,reason,refund_currency,refund_amount,status,created_at,settlement_type,deduction_amount,deduction_currency,exchange_credit_usd,cash_difference_amount,cash_difference_currency,exchange_sale_id,exchange_rate,product:products(name),sale:sales!pos_returns_sale_id_fkey(invoice_no),purchase:purchases(invoice_no),exchange_sale:sales!pos_returns_exchange_sale_id_fkey(invoice_no,total_usd)").eq("branch_id",branchId)
+ ]);
+ if(se)throw se;if(pe)throw pe;if(ee)throw ee;if(te)throw te;if(ce)throw ce;if(re)throw re;if(retError)throw retError;
+ const {data:maintenanceReportRows,error:maintenanceReportError}=await db.from("maintenance").select("id,maintenance_number,customer_name,total_price_usd,repair_only,created_at,maintenance_parts(quantity,line_cost_usd,product:products(name))").eq("branch_id",branchId);
+ if(maintenanceReportError)throw maintenanceReportError;
+ const sales=s||[],purchases=p||[],expenses=e||[],topups=t||[],cash=ct||[],registers=regs||[],returns=ret||[];
+ const saleIds=sales.map(x=>x.id);
+ const {data:payments,error:payError}=saleIds.length?await db.from("sale_payments").select("*").in("sale_id",saleIds):{data:[],error:null};
+ if(payError)throw payError;
+ const salePayments=payments||[];
+ const dateKey=x=>{const d=new Date(x);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+ const today=dateKey(new Date()),sum=(arr,key,filter=()=>true)=>arr.filter(filter).reduce((n,x)=>n+Number(x[key]||0),0);
+ const moneyDate=x=>new Date(x).toLocaleString("ar-LB");
+ const byDate=(arr,day,key="created_at")=>arr.filter(x=>dateKey(x[key])===day);
+ const regMap=new Map(registers.map(x=>[x.register_date,x]));
+ const movement=day=>{
+  const ds=byDate(sales,day),dp=byDate(purchases,day),de=byDate(expenses,day).filter(x=>x.status==="approved"),dt=byDate(topups,day),dc=byDate(cash,day),dr=byDate(returns,day);
+  const ids=new Set(ds.map(x=>x.id)),sp=byDate(salePayments,day).filter(x=>ids.has(x.sale_id));
+  const dollars=dt.filter(x=>x.category==="dollars"||x.category==="days"),months=dt.filter(x=>x.category==="months"),cards=dt.filter(x=>(x.category||"cards")==="cards");
+  const usdSales=sum(sp,"amount",x=>x.currency==="USD"),lbpSales=sum(sp,"amount",x=>x.currency==="LBP");
+  const usdTopup=sum(dt,"paid_usd",x=>x.paid_usd!==null&&x.paid_usd!==undefined)+sum(dt,"sell_price_usd",x=>x.paid_usd===null||x.paid_usd===undefined),lbpTopup=sum(dt,"paid_lbp",x=>x.paid_lbp!==null&&x.paid_lbp!==undefined)+sum(dt,"sell_price_lbp",x=>(x.paid_lbp===null||x.paid_lbp===undefined)&&x.sell_currency==="LBP");
+  const usdTopupCost=sum(dt,"cost_usd"),lbpTopupCost=sum(dt,"cost_lbp");
+  const usdCashIn=sum(dc,"amount",x=>x.currency==="USD"&&x.direction==="in"),usdCashOut=sum(dc,"amount",x=>x.currency==="USD"&&x.direction==="out");
+  const lbpCashIn=sum(dc,"amount",x=>x.currency==="LBP"&&x.direction==="in"),lbpCashOut=sum(dc,"amount",x=>x.currency==="LBP"&&x.direction==="out");
+  const usdExpenses=sum(de,"amount",x=>x.currency==="USD"),lbpExpenses=sum(de,"amount",x=>x.currency==="LBP");
+  const usdPurchase=sum(dp,"total_usd");
+  return {ds,dp,de,dt,dc,dr,sp,dollars,months,cards,usdSales,lbpSales,usdTopup,lbpTopup,usdTopupCost,lbpTopupCost,usdCashIn,usdCashOut,lbpCashIn,lbpCashOut,usdExpenses,lbpExpenses,usdPurchase,usdIn:usdSales+usdTopup+usdCashIn,usdOut:usdPurchase+usdExpenses+usdTopupCost+usdCashOut,lbpIn:lbpSales+lbpTopup+lbpCashIn,lbpOut:lbpExpenses+lbpCashOut+lbpTopupCost};
+ };
+ const shift=(day,n)=>{const d=new Date(day+"T12:00:00");d.setDate(d.getDate()+n);return dateKey(d)};
+ const balances=(opening,day)=>{
+  const m=movement(day);
+  return {cashUsd:Number(opening.cashUsd||0)+m.usdIn-(m.usdOut-m.usdTopupCost),cashLbp:Number(opening.cashLbp||0)+m.lbpIn-(m.lbpOut-m.lbpTopupCost),topUsd:Number(opening.topUsd||0)-m.usdTopupCost,topLbp:Number(opening.topLbp||0)-m.lbpTopupCost};
+ };
+ const openingFor=day=>{
+  const existing=regMap.get(day);
+  if(existing)return {cashUsd:Number(existing.opening_usd||0),cashLbp:Number(existing.opening_lbp||0),topUsd:Number(existing.opening_topup_usd||0),topLbp:Number(existing.opening_topup_lbp||0),row:existing};
+  const previous=shift(day,-1);
+  let prior=[...registers].filter(x=>x.register_date<day).sort((a,b)=>a.register_date.localeCompare(b.register_date)).pop();
+  if(!prior)return {cashUsd:0,cashLbp:0,topUsd:0,topLbp:0,row:null};
+  let opening={cashUsd:Number(prior.opening_usd||0),cashLbp:Number(prior.opening_lbp||0),topUsd:Number(prior.opening_topup_usd||0),topLbp:Number(prior.opening_topup_lbp||0)};
+  let cursor=prior.register_date;
+  while(cursor<=previous){
+   const r=regMap.get(cursor);
+   if(r)opening={cashUsd:Number(r.opening_usd||0),cashLbp:Number(r.opening_lbp||0),topUsd:Number(r.opening_topup_usd||0),topLbp:Number(r.opening_topup_lbp||0)};
+   opening=balances(opening,cursor);
+   if(cursor===previous)break;
+   cursor=shift(cursor,1);
+  }
+  return {...opening,row:null};
+ };
+ const render=day=>{
+  const m=movement(day),o=openingFor(day),openingUsd=o.cashUsd+o.topUsd,openingLbp=o.cashLbp+o.topLbp;
+  const openingLocked=!!o.row||registers.some(x=>x.register_date<day);
+  const close=balances({cashUsd:o.cashUsd,cashLbp:o.cashLbp,topUsd:o.topUsd,topLbp:o.topLbp},day);
+  const closingUsd=close.cashUsd+close.topUsd,closingLbp=close.cashLbp+close.topLbp;
+  const usdPending=sum(byDate(expenses,day),"amount",x=>x.status==="pending"&&x.currency==="USD"),lbpPending=sum(byDate(expenses,day),"amount",x=>x.status==="pending"&&x.currency==="LBP");
+  const topupProfitUsd=m.dt.reduce((n,x)=>{if(x.exchange_rate&&Number(x.exchange_rate)>0)return n+Number(x.sell_price_lbp||0)/Number(x.exchange_rate)-Number(x.cost_usd||0);if(x.sell_currency==="USD")return n+Number(x.sell_price_usd||0)-Number(x.cost_usd||0);return n;},0);
+  const detailRows={
+   sales:m.ds.map(x=>'<tr><td><button type="button" class="btn ghost" data-invoice-open="'+esc(x.id)+'" data-invoice-type="sale">'+esc(x.invoice_no||x.id||"—")+'</button></td><td>$'+Number(x.total_usd||0).toFixed(2)+'</td><td>'+Number(x.total_lbp||0).toLocaleString("en-US")+' ل.ل</td><td>'+moneyDate(x.created_at)+'</td></tr>'),
+   purchases:m.dp.map(x=>'<tr><td><button type="button" class="btn ghost" data-invoice-open="'+esc(x.id)+'" data-invoice-type="purchase">'+esc(x.invoice_no||"—")+'</button></td><td>'+esc(x.supplier?.name||"—")+'</td><td>$'+Number(x.total_usd||0).toFixed(2)+'</td><td>'+moneyDate(x.created_at)+'</td></tr>'),
+   expenses:byDate(expenses,day).map(x=>'<tr><td>'+esc(x.description||"—")+'</td><td>'+Number(x.amount||0).toLocaleString("en-US")+' '+esc(x.currency)+'</td><td>'+esc(x.status||"—")+'</td><td>'+esc(x.recorder?.full_name||x.recorder?.username||"—")+'</td><td>'+moneyDate(x.created_at)+'</td></tr>'),
+   dollars:m.dollars.map(x=>'<tr><td>'+esc(x.provider||"—")+'</td><td>'+(x.category==="days"?Number(x.days_count||0)+" يوم":"$"+Number(x.card_amount_usd||0).toFixed(2))+'</td><td>'+Number(x.quantity||1)+'</td><td>'+(x.sell_currency==="LBP"?Number(x.sell_price_lbp||0).toLocaleString("en-US")+" ل.ل":"$"+Number(x.sell_price_usd||0).toFixed(2))+'</td><td>كلفة $'+Number(x.cost_usd||0).toFixed(2)+'</td><td>'+moneyDate(x.created_at)+'</td></tr>'),
+   months:m.months.map(x=>'<tr><td>'+esc(x.provider||"—")+'</td><td>'+Number(x.months_count||0)+' شهر</td><td>'+(x.sell_currency==="LBP"?Number(x.sell_price_lbp||0).toLocaleString("en-US")+" ل.ل":"$"+Number(x.sell_price_usd||0).toFixed(2))+'</td><td>كلفة $'+Number(x.cost_usd||0).toFixed(2)+'</td><td>'+moneyDate(x.created_at)+'</td></tr>'),
+   cards:m.cards.map(x=>'<tr><td>'+esc(x.provider||"—")+'</td><td>'+Number(x.quantity||1)+'</td><td>'+(x.sell_currency==="LBP"?Number(x.sell_price_lbp||0).toLocaleString("en-US")+" ل.ل":"$"+Number(x.sell_price_usd||0).toFixed(2))+'</td><td>$'+Number(x.cost_usd||0).toFixed(2)+'</td><td>'+moneyDate(x.created_at)+'</td></tr>'),
+   cash:m.dc.map(x=>'<tr><td>'+(x.direction==="in"?"وارد":"صادر")+'</td><td>'+esc(x.description||"—")+'</td><td>'+Number(x.amount||0).toLocaleString("en-US")+' '+esc(x.currency)+'</td><td>'+esc(x.related_type||"يدوي")+'</td><td>'+moneyDate(x.created_at)+'</td></tr>'),
+   returns:m.dr.map(x=>'<tr><td><button type="button" class="btn ghost" data-return-open="'+esc(x.id)+'">'+(x.return_type==="sale"?"مرتجع مبيعات":"مرتجع مشتريات")+(x.settlement_type==="exchange"?" · تبديل":" · نقدي")+'</button></td><td>'+esc(x.product?.name||"—")+'</td><td>'+esc(x.return_type==="sale"?(x.sale?.invoice_no||"—"):(x.purchase?.invoice_no||"—"))+'</td><td>'+Number(x.quantity||0)+'</td><td>'+esc(x.identifier||"—")+'</td><td>'+Number(x.refund_amount||0).toLocaleString("en-US")+' '+esc(x.refund_currency)+'</td><td>'+Number(x.deduction_amount||0).toLocaleString("en-US")+' '+esc(x.deduction_currency||"")+'</td><td>'+(Number(x.cash_difference_amount||0)>0?(Number(x.exchange_sale?.total_usd||0)>Number(x.exchange_credit_usd||0)?"على الزبون: ":"للزبون: ")+Number(x.cash_difference_amount||0).toLocaleString("en-US")+' '+esc(x.cash_difference_currency||""):"—")+'</td><td>'+esc(x.exchange_sale?.invoice_no||"—")+'</td><td>'+moneyDate(x.created_at)+'</td></tr>')
+  };
+  const detailHeaders={sales:"<th>رقم الفاتورة</th><th>USD</th><th>LBP</th><th>التاريخ</th>",purchases:"<th>الفاتورة</th><th>المورد</th><th>الإجمالي</th><th>التاريخ</th>",expenses:"<th>البيان</th><th>المبلغ</th><th>الحالة</th><th>المسجّل</th><th>التاريخ</th>",dollars:"<th>الشركة</th><th>التعبئة</th><th>الكمية</th><th>المبيع</th><th>الكلفة</th><th>التاريخ</th>",months:"<th>الشركة</th><th>المدة</th><th>المبيع</th><th>الكلفة</th><th>التاريخ</th>",cards:"<th>الشركة</th><th>الكمية</th><th>المبيع</th><th>الكلفة</th><th>التاريخ</th>",cash:"<th>الحركة</th><th>البيان</th><th>المبلغ</th><th>النوع</th><th>التاريخ</th>",returns:"<th>نوع المرتجع</th><th>الصنف</th><th>الفاتورة الأصلية</th><th>الكمية</th><th>IMEI / Serial</th><th>القيمة</th><th>الحسم</th><th>فرق النقد</th><th>الفاتورة البديلة</th><th>التاريخ</th>"};
+  const titles={sales:"تفاصيل المبيعات",purchases:"تفاصيل المشتريات",expenses:"تفاصيل المصاريف",dollars:"تفاصيل بيع الدولارات",months:"تفاصيل بيع الأشهر",cards:"تفاصيل بيع الكروت",cash:"تفاصيل الصندوق",returns:"تفاصيل المرتجعات"};
+  h.innerHTML='<div class="panel"><div class="sectionhead"><h2>التقارير اليومية والصندوق</h2><span class="tag">'+esc(branches.find(b=>b.id===branchId)?.name||"")+'</span></div><p class="muted">اختار التاريخ. رصيد Top Up جزء من إجمالي الصندوق، مع إظهار رصيده منفصلاً للتوضيح.</p><div class="formgrid"><div><label>تاريخ التقرير</label><input id="reportDate" type="date" value="'+day+'"></div><div style="display:flex;align-items:end"><button class="btn" id="showReportDate">عرض التقرير</button></div></div></div>'+
+  '<div class="panel"><div class="sectionhead"><h2>الأرصدة الافتتاحية</h2><span class="tag">'+(o.row?"محفوظة ومقفلة":(openingLocked?"مُرحّلة تلقائياً من إقفال اليوم السابق":"بانتظار أول حفظ"))+'</span></div><div class="formgrid">'+
+  '<div><label>الصندوق الافتتاحي بالدولار</label><input id="openUsd" type="number"'+(openingLocked?' readonly':'')+' min="0" step=".01" value="'+o.cashUsd.toFixed(2)+'"></div><div><label>الصندوق الافتتاحي بالليرة (بالآلاف)</label><input id="openLbp" type="number"'+(openingLocked?' readonly':'')+' min="0" step="1" value="'+(o.cashLbp/1000).toString()+'"></div>'+
+  '<div><label>رصيد Top Up الافتتاحي بالدولار</label><input id="openTopUsd" type="number"'+(openingLocked?' readonly':'')+' min="0" step=".01" value="'+o.topUsd.toFixed(2)+'"></div><div><label>رصيد Top Up الافتتاحي بالليرة (بالآلاف)</label><input id="openTopLbp" type="number"'+(openingLocked?' readonly':'')+' min="0" step="1" value="'+(o.topLbp/1000).toString()+'"></div></div>'+
+  (can("cash.create")&&!openingLocked?'<button class="btn green" id="saveOpening" style="margin-top:12px">حفظ الأرصدة الافتتاحية نهائياً</button><div id="openingMsg" class="msg"></div>':'<p class="muted">'+(openingLocked?"هالأرصدة ثابتة وما في تعديل أو حذف بعد الحفظ.":"تحتاج صلاحية حركة الصندوق لحفظ الأرصدة الافتتاحية.")+'</p>')+'</div>'+
+  '<div class="grid"><div class="panel"><div class="muted">إجمالي الافتتاحي USD</div><h2>$'+openingUsd.toFixed(2)+'</h2><div class="muted">يشمل Top Up: $'+o.topUsd.toFixed(2)+'</div></div><div class="panel"><div class="muted">إجمالي الافتتاحي LBP</div><h2>'+openingLbp.toLocaleString("en-US")+' ل.ل</h2><div class="muted">يشمل Top Up: '+o.topLbp.toLocaleString("en-US")+' ل.ل</div></div></div>'+
+  '<div class="panel"><h2>حركة اليوم</h2><div class="grid"><div><div class="muted">وارد USD</div><b>$'+m.usdIn.toFixed(2)+'</b></div><div><div class="muted">صادر USD</div><b>$'+m.usdOut.toFixed(2)+'</b></div><div><div class="muted">وارد LBP</div><b>'+m.lbpIn.toLocaleString("en-US")+' ل.ل</b></div><div><div class="muted">صادر LBP</div><b>'+m.lbpOut.toLocaleString("en-US")+' ل.ل</b></div></div></div>'+
+  '<div class="grid"><div class="panel"><div class="muted">إقفال الصندوق الإجمالي USD</div><h2>$'+closingUsd.toFixed(2)+'</h2><div class="muted">منه رصيد Top Up: $'+close.topUsd.toFixed(2)+'</div></div><div class="panel"><div class="muted">إقفال الصندوق الإجمالي LBP</div><h2>'+closingLbp.toLocaleString("en-US")+' ل.ل</h2><div class="muted">منه رصيد Top Up: '+close.topLbp.toLocaleString("en-US")+' ل.ل</div></div></div>'+
+  '<div class="panel"><h2>ملخص التعبئة</h2><div class="grid"><div><div class="muted">بيع دولارات · الكلفة</div><b>$'+sum(m.dollars,"cost_usd").toFixed(2)+'</b><div class="muted">مبيع $'+sum(m.dollars,"sell_price_usd").toFixed(2)+' · '+sum(m.dollars,"sell_price_lbp",x=>x.sell_currency==="LBP").toLocaleString("en-US")+' ل.ل</div></div><div><div class="muted">بيع أشهر · الكلفة</div><b>$'+sum(m.months,"cost_usd").toFixed(2)+'</b><div class="muted">مبيع $'+sum(m.months,"sell_price_usd").toFixed(2)+' · '+sum(m.months,"sell_price_lbp",x=>x.sell_currency==="LBP").toLocaleString("en-US")+' ل.ل</div></div><div><div class="muted">بيع كروت · الكلفة</div><b>$'+sum(m.cards,"cost_usd").toFixed(2)+'</b><div class="muted">مبيع $'+sum(m.cards,"sell_price_usd").toFixed(2)+' · '+sum(m.cards,"sell_price_lbp",x=>x.sell_currency==="LBP").toLocaleString("en-US")+' ل.ل</div></div></div></div>'+
+  '<div class="panel"><div class="sectionhead"><h2>ملخص اليوم</h2><span class="tag">'+(m.ds.length+m.dp.length+m.de.length+m.dt.length+m.dc.length+m.dr.length)+' حركة</span></div><div class="grid">'+
+  '<button type="button" class="panel" data-report-detail="sales"><div class="muted">المبيعات المكتملة</div><h2>'+m.ds.length+' فاتورة</h2><b>$'+sum(m.ds,"total_usd").toFixed(2)+'</b></button>'+
+  '<button type="button" class="panel" data-report-detail="purchases"><div class="muted">المشتريات</div><h2>'+m.dp.length+' فاتورة</h2><b>$'+m.usdPurchase.toFixed(2)+'</b></button>'+
+  '<button type="button" class="panel" data-report-detail="expenses"><div class="muted">المصاريف المعتمدة</div><h2>$'+m.usdExpenses.toFixed(2)+'</h2><div class="muted">'+m.lbpExpenses.toLocaleString("en-US")+' ل.ل · بانتظار: $'+usdPending.toFixed(2)+' / '+lbpPending.toLocaleString("en-US")+' ل.ل</div></button>'+
+  '<button type="button" class="panel" data-report-detail="dollars"><div class="muted">بيع دولارات</div><h2>'+m.dollars.length+' عملية</h2><b>كلفة $'+sum(m.dollars,"cost_usd").toFixed(2)+'</b></button>'+
+  '<button type="button" class="panel" data-report-detail="months"><div class="muted">بيع أشهر</div><h2>'+m.months.length+' عملية</h2><b>كلفة $'+sum(m.months,"cost_usd").toFixed(2)+'</b></button>'+
+  '<button type="button" class="panel" data-report-detail="cards"><div class="muted">بيع كروت</div><h2>'+m.cards.length+' عملية</h2><b>كلفة $'+sum(m.cards,"cost_usd").toFixed(2)+'</b></button>'+
+  '<button type="button" class="panel" data-report-detail="cash"><div class="muted">ربح التعبئة بالدولار</div><h2>$'+topupProfitUsd.toFixed(2)+'</h2><div class="muted">قبل المصاريف العامة، ولا يشمل ربح البضاعة</div></button></div></div>'+
+  '<div class="panel" id="reportDetails"><div class="muted">اكبس على أي قسم لعرض التفاصيل.</div></div><div class="panel" id="reportInvoicePreview"><div class="muted">اختار رقم فاتورة لعرضها بدون تعديل.</div></div>'+
+  '<div class="panel notice">إقفال الصندوق محسوب من المقبوضات الفعلية، التعبئة، المشتريات، المصاريف المعتمدة وحركات الصندوق والمرتجعات. ربح الأجهزة والإكسسوارات النهائي يحتاج حفظ كلفة القطعة وقت البيع؛ لذلك ما رح أعرض رقم ربح إجمالي مضلّل. المصاريف المعلّقة لا تُخصم قبل اعتمادها.</div>';
+  const maintenanceForDay=(maintenanceReportRows||[]).filter(x=>dateKey(x.created_at)===day);
+  const maintenanceRevenue=maintenanceForDay.reduce((n,x)=>n+Number(x.total_price_usd||0),0);
+  const maintenanceCost=maintenanceForDay.reduce((n,x)=>n+(x.maintenance_parts||[]).reduce((a,p)=>a+Number(p.line_cost_usd||0),0),0);
+  const maintenanceProfit=maintenanceForDay.reduce((n,x)=>{const c=(x.maintenance_parts||[]).reduce((a,p)=>a+Number(p.line_cost_usd||0),0);return n+(x.repair_only?Number(x.total_price_usd||0):Number(x.total_price_usd||0)-c)},0);
+  const maintenancePanel=document.createElement("div");maintenancePanel.className="panel";
+  const maintenanceTitle=document.createElement("h2");maintenanceTitle.textContent="تقرير الصيانة";
+  const maintenanceSummary=document.createElement("div");maintenanceSummary.className="grid";
+  maintenanceSummary.innerHTML='<div><div class="muted">عدد الطلبات</div><h3>'+maintenanceForDay.length+'</h3></div><div><div class="muted">إجمالي المبيع</div><h3>$'+maintenanceRevenue.toFixed(2)+'</h3></div><div><div class="muted">تكلفة القطع</div><h3>$'+maintenanceCost.toFixed(2)+'</h3></div><div><div class="muted">الربح</div><h3>$'+maintenanceProfit.toFixed(2)+'</h3></div>';
+  const maintenanceDetails=document.createElement("details");maintenanceDetails.style.marginTop="12px";
+  const maintenanceSummaryLabel=document.createElement("summary");maintenanceSummaryLabel.textContent="عرض تفاصيل طلبات الصيانة";maintenanceSummaryLabel.style.cursor="pointer";
+  const maintenanceTable=document.createElement("div");maintenanceTable.className="tablewrap";
+  const maintenanceRows=maintenanceForDay.map(x=>{const parts=x.maintenance_parts||[],cost=parts.reduce((n,p)=>n+Number(p.line_cost_usd||0),0),price=Number(x.total_price_usd||0),profit=x.repair_only?price:price-cost;return '<tr><td>#'+esc(String(x.maintenance_number||"—"))+'</td><td>'+esc(x.customer_name||"—")+'</td><td>'+(x.repair_only?"أجرة تصليح فقط":parts.map(p=>esc(p.product?.name||"قطعة")+" × "+Number(p.quantity||0)).join("، "))+'</td><td>$'+price.toFixed(2)+'</td><td>$'+cost.toFixed(2)+'</td><td>$'+profit.toFixed(2)+'</td></tr>'}).join("");
+  maintenanceTable.innerHTML='<table><thead><tr><th>رقم الصيانة</th><th>العميل</th><th>القطع / الخدمة</th><th>المبيع</th><th>الكلفة</th><th>الربح</th></tr></thead><tbody>'+(maintenanceRows||'<tr><td colspan="6">ما في طلبات صيانة بهيدا التاريخ</td></tr>')+'</tbody></table>';
+  maintenanceDetails.append(maintenanceSummaryLabel,maintenanceTable);maintenancePanel.append(maintenanceTitle,maintenanceSummary,maintenanceDetails);h.querySelector("#reportDetails")?.before(maintenancePanel);
+  const returnsGrid=h.querySelector('[data-report-detail="cash"]')?.parentElement;
+  if(returnsGrid){
+   returnsGrid.insertAdjacentHTML("beforeend",'<button type="button" class="panel" data-report-detail="returns"><div class="muted">المرتجعات</div><h2>'+m.dr.length+' مرتجع</h2><div class="muted">اضغط لعرض التفاصيل</div></button>');
+   const retainedReturnProfit=m.dr.filter(x=>x.return_type==="sale"&&x.settlement_type==="cash").reduce((n,x)=>n+(x.deduction_currency==="LBP"?Number(x.deduction_amount||0)/Number(x.exchange_rate||1):Number(x.deduction_amount||0)),0);
+   const profitCard=document.createElement("div");profitCard.className="panel";
+   const profitLabel=document.createElement("div");profitLabel.className="muted";profitLabel.textContent="ربح صافي من حسومات الاسترداد النقدي";
+   const profitValue=document.createElement("h2");profitValue.textContent="$"+retainedReturnProfit.toFixed(2);
+   const profitNote=document.createElement("div");profitNote.className="muted";profitNote.textContent="الحسم المحتفظ فيه بعد ردّ المبلغ للزبون، ولا يدخل ضمن حركة الصندوق كوارد جديد";
+   profitCard.append(profitLabel,profitValue,profitNote);returnsGrid.append(profitCard);
+  }
+  const openReportInvoice=async(type,id)=>{
+   const box=$("reportInvoicePreview");box.textContent="جارٍ تحميل الفاتورة...";
+   try{
+    let head,items,payments=[];
+    if(type==="sale"){
+     const [a,b,c]=await Promise.all([db.from("sales").select("*").eq("id",id).eq("branch_id",branchId).single(),db.from("sale_items").select("quantity,description,unit_price_usd,line_total_usd,serial_number,product:products(name,barcode)").eq("sale_id",id),db.from("sale_payments").select("currency,amount").eq("sale_id",id)]);
+     if(a.error)throw a.error;if(b.error)throw b.error;if(c.error)throw c.error;head=a.data;items=b.data||[];payments=c.data||[];
+    }else{
+     const [a,b]=await Promise.all([db.from("purchases").select("*,supplier:suppliers(name)").eq("id",id).eq("branch_id",branchId).single(),db.from("purchase_items").select("quantity,unit_cost_usd,line_total_usd,specifications,condition_status,repair_notes,product:products(name,barcode)").eq("purchase_id",id)]);
+     if(a.error)throw a.error;if(b.error)throw b.error;head=a.data;items=b.data||[];
+    }
+    box.innerHTML="";const heading=document.createElement("h2");heading.textContent=type==="sale"?"فاتورة مبيعات "+(head.invoice_no||head.id):"فاتورة مشتريات رقم "+(head.purchase_number||"—");box.appendChild(heading);
+    const readOnly=document.createElement("p");readOnly.textContent="عرض فقط — لا يمكن تعديل الفاتورة";box.appendChild(readOnly);
+    const summary=document.createElement("p");summary.textContent="التاريخ: "+new Date(head.created_at).toLocaleString("ar-LB")+" | "+(type==="sale"?"العميل: "+(head.customer_name||"—"):"المورد: "+(head.supplier?.name||"—")+(head.invoice_no?" | رقم فاتورة المورد: "+head.invoice_no:""))+" | الإجمالي: $"+Number(head.total_usd||0).toFixed(2)+(type==="sale"?" | "+Number(head.total_lbp||0).toLocaleString("en-US")+" ل.ل":"");box.appendChild(summary);
+    if(type==="sale"){const pay=document.createElement("p");pay.textContent="الدفعات: "+payments.map(x=>x.currency+" "+Number(x.amount||0).toLocaleString("en-US")).join(" — ");box.appendChild(pay);}
+    const table=document.createElement("table");table.innerHTML="<thead><tr><th>الصنف</th><th>الباركود</th><th>الكمية</th><th>"+(type==="sale"?"سعر البيع":"كلفة الوحدة")+"</th><th>الإجمالي</th>"+(type==="sale"?"<th>IMEI / Serial</th>":"<th>المواصفات</th><th>الحالة</th><th>شو مصلّح فيه</th>")+"</tr></thead><tbody></tbody>";const tbody=table.querySelector("tbody");
+    items.forEach(x=>{const tr=document.createElement("tr");const vals=[x.product?.name||x.description||"—",x.product?.barcode||"—",String(x.quantity||0),"$"+Number(type==="sale"?x.unit_price_usd:(x.unit_cost_usd||0)).toFixed(2),"$"+Number(x.line_total_usd||0).toFixed(2)];if(type==="sale")vals.push(x.serial_number||"—");else vals.push(x.specifications||"—",x.condition_status==="used"?"مستعمل":"جديد",x.repair_notes||"—");vals.forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});tbody.appendChild(tr)});
+    const tableWrap=document.createElement("div");tableWrap.className="tablewrap";tableWrap.appendChild(table);box.appendChild(tableWrap);
+    const printActions=document.createElement("div");printActions.className="actions";
+    const a4=document.createElement("button");a4.type="button";a4.className="btn";a4.textContent="طباعة A4 / PDF";
+    a4.onclick=()=>printPOSDocument(type,"a4",head,items,payments);
+    const receipt=document.createElement("button");receipt.type="button";receipt.className="btn ghost";receipt.textContent="طباعة Receipt 58mm";
+    receipt.onclick=()=>printPOSDocument(type,"receipt",head,items,payments);
+    printActions.append(a4,receipt);box.appendChild(printActions);
+   }catch(err){box.textContent=err.message||"تعذّر تحميل الفاتورة";}
+  };
+  const openReportReturn=async(id)=>{
+   const box=$("reportInvoicePreview");box.textContent="جارٍ تحميل تفاصيل المرتجع...";
+   try{
+    const {data:r,error}=await db.from("pos_returns").select("*,product:products(name,barcode),sale:sales!pos_returns_sale_id_fkey(invoice_no,customer_name),purchase:purchases(invoice_no,supplier:suppliers(name)),exchange_sale:sales!pos_returns_exchange_sale_id_fkey(invoice_no,total_usd),recorder:profiles!pos_returns_recorded_by_fkey(full_name,username)").eq("id",id).eq("branch_id",branchId).single();
+    if(error)throw error;
+    box.innerHTML="";const h2=document.createElement("h2");h2.textContent=r.return_type==="sale"?"تفاصيل مرتجع مبيعات":"تفاصيل مرتجع مشتريات";box.appendChild(h2);
+    const values=[["الصنف",r.product?.name||"—"],["الفاتورة الأصلية",r.return_type==="sale"?(r.sale?.invoice_no||"—"):(r.purchase?.invoice_no||"—")],["العميل / المورد",r.return_type==="sale"?(r.sale?.customer_name||"—"):(r.purchase?.supplier?.name||"—")],["الكمية",String(r.quantity)],["IMEI / Serial",r.identifier||"—"],["القيمة الأصلية",Number(r.refund_amount||0).toLocaleString("en-US")+" "+r.refund_currency],["المبلغ المدفوع فعلياً للزبون",r.settlement_type==="cash"?(Number(r.refund_amount||0)-Number(r.deduction_amount||0)).toLocaleString("en-US")+" "+r.refund_currency:"—"],["طريقة التسوية",r.settlement_type==="exchange"?"تبديل بمنتج جديد":"استرداد نقدي"],["الحسم الثابت",Number(r.deduction_amount||0).toLocaleString("en-US")+" "+(r.deduction_currency||"")],["رصيد التبديل بعد الحسم",r.exchange_credit_usd==null?"—":"$"+Number(r.exchange_credit_usd).toFixed(2)],["الفاتورة البديلة",r.exchange_sale?.invoice_no||"—"],["فرق النقد",(Number(r.cash_difference_amount||0)>0?(Number(r.exchange_sale?.total_usd||0)>Number(r.exchange_credit_usd||0)?"الزبون دفع: ":"ردّينا للزبون: "):"لا يوجد فرق نقدي")+(Number(r.cash_difference_amount||0)>0?" "+Number(r.cash_difference_amount||0).toLocaleString("en-US")+" "+(r.cash_difference_currency||""):"")],["سبب المرتجع",r.reason||"غير محدد"],["الحالة",r.status==="approved"?"مسجّل ومعتمد":r.status],["سجّله",r.recorder?.full_name||r.recorder?.username||"—"],["التاريخ",new Date(r.created_at).toLocaleString("ar-LB")]];
+    const table=document.createElement("table");table.innerHTML="<tbody></tbody>";const tb=table.querySelector("tbody");
+    values.forEach(([k,v])=>{const tr=document.createElement("tr"),a=document.createElement("th"),b=document.createElement("td");a.textContent=k;b.textContent=v;tr.append(a,b);tb.appendChild(tr)});
+    const wrap=document.createElement("div");wrap.className="tablewrap";wrap.appendChild(table);box.appendChild(wrap);
+   }catch(err){box.textContent=err.message||"تعذّر تحميل تفاصيل المرتجع";}
+  };
+  h.querySelectorAll("[data-report-detail]").forEach(btn=>btn.onclick=()=>{const key=btn.dataset.reportDetail,rows=detailRows[key]||[];h.querySelectorAll("[data-report-detail]").forEach(x=>x.style.outline=x===btn?"2px solid var(--accent)":"");$("reportDetails").innerHTML='<div class="sectionhead"><h2>'+titles[key]+'</h2><span class="tag">'+rows.length+' عملية</span></div><div class="tablewrap"><table><thead><tr>'+detailHeaders[key]+'</tr></thead><tbody>'+(rows.length?rows.join(""):'<tr><td colspan="6" class="muted">ما في عمليات بهيدا التاريخ</td></tr>')+'</tbody></table></div>'; $("reportDetails").querySelectorAll("[data-invoice-open]").forEach(b=>b.onclick=()=>openReportInvoice(b.dataset.invoiceType,b.dataset.invoiceOpen));$("reportDetails").querySelectorAll("[data-return-open]").forEach(b=>b.onclick=()=>openReportReturn(b.dataset.returnOpen));});
+  $("showReportDate").onclick=()=>{const v=$("reportDate").value;if(v)render(v)};
+  $("reportDate").onchange=()=>{if($("reportDate").value)render($("reportDate").value)};
+  if($("saveOpening"))$("saveOpening").onclick=async()=>{
+   const b=$("saveOpening");b.disabled=true;
+   try{
+    const vals={opening_usd:Number($("openUsd").value),opening_lbp:Number($("openLbp").value)*1000,opening_topup_usd:Number($("openTopUsd").value),opening_topup_lbp:Number($("openTopLbp").value)*1000};
+    if(Object.values(vals).some(v=>!Number.isFinite(v)||v<0))throw Error("أدخل أرصدة صحيحة وغير سالبة");
+    const payload={branch_id:branchId,register_date:day,...vals,updated_by:user.id};
+    const result=await db.from("daily_cash_registers").insert({...payload,created_by:user.id});
+    if(result.error)throw result.error;
+    await reportsPage(h);
+    const notice=$("openingMsg");if(notice)msg("openingMsg","تم حفظ رصيد اليوم. سيُرحّل إقفال اليوم تلقائياً لليوم التالي.",true);
+   }catch(err){msg("openingMsg",err.message)}finally{b.disabled=false}
+  };
+ };
+ render(today);
+}
+async function settingsPage(h){
+ if(!can("settings.manage"))throw Error("لا تملك صلاحية الإعدادات");
+ const [{data:r,error},{data:brand,error:brandError},{data:pending,error:pendingError}]=await Promise.all([
+  db.from("app_fx_rate").select("*").eq("singleton",true).maybeSingle(),
+  db.from("app_branding").select("app_name,logo_data_url,store_address,store_phone").eq("singleton",true).maybeSingle(),
+  db.from("fx_rate_change_requests").select("id,old_rate,requested_rate,requested_by,created_at").eq("status","pending").order("created_at",{ascending:false}).limit(1)
+ ]);
+ if(error)throw error;if(brandError)throw brandError;if(pendingError)throw pendingError;
+ appBranding={app_name:brand?.app_name||"نظام نقاط البيع",logo_data_url:brand?.logo_data_url||null,store_address:brand?.store_address||"",store_phone:brand?.store_phone||""};
+ let requester=null;
+ if(pending?.[0]){
+  const {data:person,error:personError}=await db.from("profiles").select("id,full_name,username").eq("id",pending[0].requested_by).maybeSingle();
+  if(personError)throw personError;requester=person;
+ }
+ const request=pending?.[0]||null;
+ const pendingHtml=request?'<div class="panel notice"><h3>🔔 طلب تعديل سعر الصرف بانتظار المراجعة</h3><p>طلب من: '+esc(requester?.full_name||requester?.username||"مستخدم")+'</p><p>السعر الحالي: '+(request.old_rate==null?"غير محدد":Number(request.old_rate).toLocaleString("en-US"))+' ل.ل لكل دولار</p><p>السعر المطلوب: <b>'+Number(request.requested_rate).toLocaleString("en-US")+'</b> ل.ل لكل دولار</p><p class="muted">'+new Date(request.created_at).toLocaleString("ar-LB")+'</p>'+(request.requested_by===user.id?'<p>طلبك بانتظار مراجعة مدير آخر.</p>':'<div class="actions"><button class="btn green" id="approveFx">قبول التعديل</button><button class="btn red" id="rejectFx">رفض التعديل</button></div>')+'</div>':'';
+ h.innerHTML='<div class="panel"><h2>اسم البرنامج والشعار</h2><p class="muted">غيّر الاسم وارفع شعارك ليظهر في شاشة الدخول والقائمة الرئيسية.</p><label>اسم البرنامج</label><input id="brandName" maxlength="80" value="'+esc(appBranding.app_name)+'" placeholder="اكتب اسم البرنامج"><label>عنوان المحل</label><input id="storeAddress" maxlength="180" value="'+esc(appBranding.store_address)+'" placeholder="أدخل عنوان المحل"><label>رقم الهاتف</label><input id="storePhone" type="tel" inputmode="tel" maxlength="40" value="'+esc(appBranding.store_phone)+'" placeholder="أدخل رقم الهاتف"><label>الشعار</label><input id="brandLogo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"><div id="brandPreview" style="margin-top:12px;min-height:64px;display:flex;align-items:center;gap:12px">'+(appBranding.logo_data_url?'<img src="'+appBranding.logo_data_url+'" style="width:72px;height:72px;object-fit:contain;background:#fff;border-radius:10px;padding:5px">':'<span class="muted">لم يتم اختيار شعار بعد</span>')+'</div><div class="actions"><button class="btn" id="saveBrand">حفظ الاسم والشعار</button><button class="btn ghost" id="removeBrand">إزالة الشعار</button></div><div id="brandMsg" class="msg"></div></div><div class="panel"><h2>سعر الصرف المعتمد للبرنامج كله</h2><p class="muted">سعر واحد مشترك لكل الفروع والأقسام. كل فاتورة جديدة تحفظ سعر الصرف المعتمد وقت تسجيلها.</p><div class="notice">السعر الحالي: <b>'+(r?Number(r.lbp_per_usd).toLocaleString("en-US")+" ل.ل لكل دولار":"لم يتم اعتماد سعر صرف بعد")+'</b></div><label>'+(r?"السعر الجديد المطلوب":"سعر الصرف الأول")+'</label><input id="fxRate" type="number" min="1" step="1" placeholder="اكتب عدد الليرات لكل دولار" value=""><button class="btn" id="saveFx" '+(request?'disabled':'')+'>'+(r?"إرسال طلب تعديل السعر للمدير":"اعتماد سعر الصرف لأول مرة")+'</button><div id="fxMsg" class="msg"></div></div>'+pendingHtml;
+ let selectedLogo=appBranding.logo_data_url;
+ $("brandLogo").onchange=async()=>{const file=$("brandLogo").files?.[0];if(!file)return;if(!file.type.startsWith("image/")){msg("brandMsg","اختر ملف صورة صالحاً");return}if(file.size>350*1024){msg("brandMsg","حجم الشعار كبير. اختر صورة لا تتجاوز 350 كيلوبايت.");$("brandLogo").value="";return}const reader=new FileReader();reader.onload=()=>{selectedLogo=String(reader.result);$("brandPreview").innerHTML='<img src="'+selectedLogo+'" style="width:72px;height:72px;object-fit:contain;background:#fff;border-radius:10px;padding:5px">'};reader.onerror=()=>msg("brandMsg","تعذّرت قراءة الصورة");reader.readAsDataURL(file)};
+ $("removeBrand").onclick=()=>{selectedLogo=null;$("brandLogo").value="";$("brandPreview").innerHTML='<span class="muted">سيتم إزالة الشعار عند الحفظ</span>'};
+ $("saveBrand").onclick=async()=>{const name=$("brandName").value.trim();if(!name){msg("brandMsg","اكتب اسم البرنامج أولاً");return}const b=$("saveBrand");b.disabled=true;try{const storeAddress=$("storeAddress").value.trim(),storePhone=$("storePhone").value.trim();const {error}=await db.from("app_branding").upsert({singleton:true,app_name:name,logo_data_url:selectedLogo,store_address:storeAddress,store_phone:storePhone,updated_at:new Date().toISOString()},{onConflict:"singleton"});if(error)throw error;appBranding={app_name:name,logo_data_url:selectedLogo,store_address:storeAddress,store_phone:storePhone};applyBranding();msg("brandMsg","تم حفظ اسم المحل والعنوان ورقم الهاتف والشعار. ستظهر بيانات التواصل على الفواتير.",true)}catch(e){msg("brandMsg","تعذّر الحفظ: "+e.message)}finally{b.disabled=false}};
+ $("saveFx").onclick=async()=>{const value=Number($("fxRate").value);if(!Number.isFinite(value)||value<=0){msg("fxMsg","أدخل سعر صرف صحيحاً");return}const b=$("saveFx");b.disabled=true;try{const {data,error}=await db.rpc("request_app_fx_rate_change",{p_new_rate:value});if(error)throw error;if(data?.status==="initialized")msg("fxMsg","تم اعتماد سعر الصرف الأول وتطبيقه على كل الأقسام.",true);else if(data?.status==="pending")msg("fxMsg","تم إرسال طلب تعديل سعر الصرف للمدير. لن يتغيّر السعر قبل الموافقة.",true);else msg("fxMsg","السعر نفسه معتمد حالياً.",true);await settingsPage(h)}catch(e){msg("fxMsg",e.message)}finally{if($("saveFx"))$("saveFx").disabled=false}};
+ if(request&&request.requested_by!==user.id){
+  const review=async approve=>{const buttons=[$("approveFx"),$("rejectFx")].filter(Boolean);buttons.forEach(x=>x.disabled=true);try{const {data,error}=await db.rpc("review_app_fx_rate_change",{p_request_id:request.id,p_approve:approve});if(error)throw error;await settingsPage(h)}catch(e){msg("fxMsg",e.message);buttons.forEach(x=>x.disabled=false)}};
+  $("approveFx").onclick=()=>review(true);$("rejectFx").onclick=()=>review(false);
+ }
+}
+
+loadBranding();
+ const recoveryRequested=initialRecoveryRequested;if(recoveryRequested){showRecovery(null);msg("recoveryMsg","عم نتحقق من رابط الاستعادة...");}db.auth.getSession().then(async({data,error})=>{if(recoveryRequested){if(data?.session){showRecovery(data.session);msg("recoveryMsg","أدخل كلمة المرور الجديدة ثم احفظها.",true)}else{showRecovery(null);msg("recoveryMsg","تعذّر تأكيد رابط الاستعادة. قد يكون الرابط منتهي الصلاحية أو استُخدم سابقاً.");}return}if(data.session?.user){try{await loadContext(data.session.user)}catch(e){await db.auth.signOut();$("loginMsg").textContent=e.message}}});
+</script>
+<script>
+(function(){
+ const root=document.documentElement;
+ const button=document.getElementById("themeToggle");
+ let theme="dark";
+ try{theme=localStorage.getItem("pos-theme")==="light"?"light":"dark"}catch(_){}
+ function applyTheme(){
+  root.setAttribute("data-theme",theme);
+  if(button){button.textContent=theme==="dark"?"☀️ الوضع الفاتح":"🌙 الوضع الداكن";button.setAttribute("aria-pressed",String(theme==="light"));}
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.setAttribute("content",theme==="dark"?"#080f1c":"#f1f5fb");
+ }
+ applyTheme();
+ if(button)button.addEventListener("click",function(){
+  theme=theme==="dark"?"light":"dark";
+  try{localStorage.setItem("pos-theme",theme)}catch(_){}
+  applyTheme();
+ });
+})();
+</script></body></html>
++Number(p.sell_price_usd||0).toFixed(2)+'</b><small>'+p.units.length+' جهاز متوفر</small></button>').join(""):'<div class="notice">ما في هواتف متوفرة بمخزون هالفرع. أضف الهاتف كصنف مع تتبّع IMEI.</div>')+'</div><div id="quickPhoneMsg" class="msg"></div></div>':'');
+ h.querySelectorAll("[data-quick-topup]").forEach(b=>b.onclick=async()=>{
+  const tile=topupTiles[Number(b.dataset.quickTopup)];if(!tile||b.disabled)return;
+  if(!Number.isFinite(rate)||rate<=0){msg("quickTopupMsg","اعتمد سعر الصرف من الإعدادات أولاً");return}
+  b.disabled=true;
+  try{
+   const {error}=await db.from("topups").insert({branch_id:branchId,provider:tile.provider,category:tile.category,phone_number:null,days_count:null,months_count:tile.months||null,duration:tile.category==="dollars"?"dollar_"+tile.amount:(tile.months===12?"1_year":tile.months+"_month"+(tile.months===1?"":"s")),card_amount_usd:tile.amount||0,quantity:1,cost_usd:0,cost_lbp:0,sell_price_usd:0,sell_currency:"LBP",sell_price_lbp:tile.price,paid_usd:0,paid_lbp:tile.price,exchange_rate:rate,created_by:user.id});
+   if(error)throw error;
+   msg("quickTopupMsg","تم بيع "+tile.title+" وتسجيل "+tile.price.toLocaleString("en-US")+" ل.ل بالصندوق.",true);
+  }catch(e){msg("quickTopupMsg",e.message)}finally{b.disabled=false}
+ });
+ h.querySelectorAll("[data-quick-phone]").forEach(b=>b.onclick=async()=>{
+  const p=phones.find(x=>x.id===b.dataset.quickPhone);if(!p||b.disabled)return;
+  b.disabled=true;
+  try{
+   const price=Number(p.sell_price_usd||0);if(!Number.isFinite(price)||price<=0)throw Error("حدّد سعر بيع الهاتف بالدولار من المنتجات والمخزون أولاً");
+   let identifier=p.units[0];
+   if(p.units.length>1){const answer=window.prompt("في أكتر من جهاز من "+p.name+". اكتب رقم IMEI للجهاز اللي عم ينباع:\n"+p.units.join("\n"));if(answer===null) return;identifier=answer.trim();if(!p.units.includes(identifier))throw Error("رقم IMEI مش موجود ضمن الأجهزة المتوفرة بهالفرع")}
+   const result=await call("create_pos_sale_allow_balance",{p_branch_id:branchId,p_customer_name:"",p_customer_phone:"",p_items:[{product_id:p.id,description:p.name,quantity:1,unit_price_usd:price,serial_number:identifier}],p_payments:[{currency:"USD",amount:price}],p_exchange_rate:rate>0?rate:1});
+   msg("quickPhoneMsg","تم بيع "+p.name+" — IMEI: "+identifier+" — الفاتورة "+(result.invoice_no||"—")+" — $"+price.toFixed(2)+" وانسجّل المبلغ بالصندوق.",true);
+   await quickPosPage(h);
+  }catch(e){msg("quickPhoneMsg",e.message);b.disabled=false}
+ });
+}
+
 async function salesPage(h){
  if(!can("sales.create"))throw Error("لا تملك صلاحية إنشاء المبيعات");
  if(!branchId)throw Error("أنشئ فرعاً أولاً");
