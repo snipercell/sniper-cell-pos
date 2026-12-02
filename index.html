@@ -241,7 +241,7 @@ function applyBranding(){
 async function loadBranding(){
  try{const {data,error}=await db.from("app_branding").select("app_name,logo_data_url,store_address,store_phone").eq("singleton",true).maybeSingle();if(!error&&data){appBranding={app_name:data.app_name||"نظام نقاط البيع",logo_data_url:data.logo_data_url||null,store_address:data.store_address||"",store_phone:data.store_phone||""};applyBranding()}}catch(e){}
 }
-const $=id=>document.getElementById(id);window.loginNow=()=>signIn({preventDefault(){}});let recoverySession=null;function showRecovery(session){recoverySession=session;$("appView").classList.add("hidden");$("loginView").classList.add("hidden");$("recoveryView").classList.remove("hidden");}db.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY")showRecovery(session)});$("recoveryForm").addEventListener("submit",async e=>{e.preventDefault();const p=$("newPassword").value,email=$("recoveryEmail").value.trim(),token=$("recoveryCode").value.trim();if(p.length<8){msg("recoveryMsg","كلمة المرور يجب أن تكون 8 أحرف على الأقل");return}if(p!==$("confirmPassword").value){msg("recoveryMsg","تأكيد كلمة المرور غير مطابق");return}if(token.length!==8||[...token].some(ch=>ch<"0"||ch>"9")){msg("recoveryMsg","أدخل كود التحقق المؤلف من 8 أرقام");return}const b=$("savePassword");b.disabled=true;try{let session=recoverySession;if(!session){const verified=await db.auth.verifyOtp({email,token,type:"recovery"});if(verified.error)throw verified.error;session=verified.data.session}const {data,error}=await db.auth.updateUser({password:p});if(error)throw error;msg("recoveryMsg","تم حفظ كلمة المرور بنجاح. جارٍ فتح النظام...",true);history.replaceState(null,"",location.pathname);$("recoveryView").classList.add("hidden");if(data.user)await loadContext(data.user)}catch(x){msg("recoveryMsg",x.message)}finally{b.disabled=false}});
+const $=id=>document.getElementById(id);let recoverySession=null;function showRecovery(session){recoverySession=session;$("appView").classList.add("hidden");$("loginView").classList.add("hidden");$("recoveryView").classList.remove("hidden");}db.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY")showRecovery(session)});$("recoveryForm").addEventListener("submit",async e=>{e.preventDefault();const p=$("newPassword").value,email=$("recoveryEmail").value.trim(),token=$("recoveryCode").value.trim();if(p.length<8){msg("recoveryMsg","كلمة المرور يجب أن تكون 8 أحرف على الأقل");return}if(p!==$("confirmPassword").value){msg("recoveryMsg","تأكيد كلمة المرور غير مطابق");return}if(token.length!==8||[...token].some(ch=>ch<"0"||ch>"9")){msg("recoveryMsg","أدخل كود التحقق المؤلف من 8 أرقام");return}const b=$("savePassword");b.disabled=true;try{let session=recoverySession;if(!session){const verified=await db.auth.verifyOtp({email,token,type:"recovery"});if(verified.error)throw verified.error;session=verified.data.session}const {data,error}=await db.auth.updateUser({password:p});if(error)throw error;msg("recoveryMsg","تم حفظ كلمة المرور بنجاح. جارٍ فتح النظام...",true);history.replaceState(null,"",location.pathname);$("recoveryView").classList.add("hidden");if(data.user)await loadContext(data.user)}catch(x){msg("recoveryMsg",x.message)}finally{b.disabled=false}});
 let user=null,profile=null,branches=[],branchId=null,perms=new Set(),products=[],users=[],page="home";
 const permissionList=[
 ["branches.manage","إدارة الفروع"],["users.manage","إدارة المستخدمين والصلاحيات"],["products.view","عرض المنتجات"],["products.manage","إدارة المنتجات والمخزون"],["sales.view","عرض المبيعات"],["sales.create","إنشاء فاتورة بيع"],["sales.manage","تعديل/إلغاء المبيعات"],["purchases.view","عرض المشتريات"],["purchases.create","تسجيل مشتريات"],["purchases.manage","إدارة المشتريات"],["returns.view","عرض المرتجعات"],["returns.create","طلب مرتجع"],["returns.approve","اعتماد المرتجعات"],["expenses.view","عرض المصاريف"],["expenses.create","تسجيل مصروف"],["expenses.review","مراجعة المصاريف"],["maintenance.view","عرض الصيانة"],["maintenance.create","تسجيل صيانة"],["maintenance.manage","إدارة الصيانة"],["topups.view","عرض التعبئة"],["topups.create","تسجيل التعبئة"],["cash.view","عرض الصندوق"],["cash.create","حركة الصندوق"],["reports.view","عرض التقارير"],["audit.view","عرض سجلّ الرقابة"],["settings.manage","تعديل الإعدادات"]
@@ -269,7 +269,7 @@ async function loadContext(u){
 async function signIn(e){e.preventDefault();const b=$("loginBtn");b.disabled=true;msg("loginMsg","جارٍ التحقق من اسم المستخدم وكلمة المرور...");
  try{const r=await fetch(SUPABASE_URL+"/functions/v1/username-login",{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY},body:JSON.stringify({username:$("username").value.trim(),password:$("password").value})});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||("فشل التحقق من بيانات الدخول (HTTP "+r.status+")"));if(!d.access_token||!d.refresh_token)throw Error("تم التحقق لكن الخادم لم يُرجع جلسة دخول صالحة.");msg("loginMsg","تم التحقق. جارٍ تحميل حسابك وصلاحياتك...");const {data:sessionData,error:sessionError}=await db.auth.setSession({access_token:d.access_token,refresh_token:d.refresh_token});if(sessionError)throw Error("تعذّر تثبيت جلسة الدخول: "+sessionError.message);const {data:userData,error:userError}=await db.auth.getUser();if(userError)throw Error("تعذّر قراءة الحساب بعد الدخول: "+userError.message);if(!userData?.user)throw Error("تم تسجيل الدخول لكن لم يتم العثور على بيانات المستخدم.");try{await loadContext(userData.user)}catch(contextError){await db.auth.signOut();throw Error("كلمة المرور صحيحة، لكن تعذّر تحميل بيانات الحساب: "+(contextError?.message||"خطأ غير معروف"));}}
  catch(e){msg("loginMsg",e?.message||"تعذّر تسجيل الدخول. حاول مجدداً.");}finally{b.disabled=false}}
-$("loginForm").addEventListener("submit",signIn);
+window.loginNow=()=>signIn({preventDefault(){}});$("loginForm").addEventListener("submit",signIn);
 $("showRecoveryReq").onclick=()=>{$("loginForm").classList.add("hidden");$("showRecoveryReq").classList.add("hidden");$("showReq").classList.add("hidden");$("forgotForm").classList.remove("hidden")};
 $("backFromForgot").onclick=()=>{$("forgotForm").classList.add("hidden");$("loginForm").classList.remove("hidden");$("showRecoveryReq").classList.remove("hidden");$("showReq").classList.remove("hidden")};
 $("showReq").onclick=()=>{$("loginForm").classList.add("hidden");$("showReq").classList.add("hidden");$("reqForm").classList.remove("hidden")};
@@ -1314,4 +1314,236 @@ function printPOSDocument(type,format,head,items,payments=[]){
  const customer=sale?(head.customer_name||"—"):(head.supplier?.name||"—");
  const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+
  '*{box-sizing:border-box}html,body{margin:0;padding:0;color:#000;font-family:Arial,Tahoma,sans-serif}body{font-size:'+(receipt?'10px':'13px')+';background:#fff}.paper{width:100%;margin:0 auto}.brand{display:flex;align-items:center;justify-content:center;gap:10px;text-align:center;padding-bottom:'+(receipt?'7px':'16px')+';border-bottom:2px solid #000;margin-bottom:'+(receipt?'8px':'18px')+'}.logo{width:'+(receipt?'38px':'64px')+';height:'+(receipt?'38px':'64px')+';object-fit:contain;filter:grayscale(1)}.brand-name{font-size:'+(receipt?'14px':'21px')+';font-weight:800;color:#000;margin:0}.brand-contact{text-align:center;font-size:'+(receipt?'9px':'12px')+';font-weight:700;line-height:1.7;margin-top:4px;overflow-wrap:anywhere}.doc-title{text-align:center;font-size:'+(receipt?'13px':'20px')+';font-weight:800;margin:'+(receipt?'5px':'12px')+' 0;color:#000}.meta{display:grid;grid-template-columns:1fr 1fr;gap:'+(receipt?'4px':'9px')+';background:#fff;border:1px solid #000;border-radius:0;padding:'+(receipt?'7px':'12px')+';margin-bottom:'+(receipt?'8px':'16px')+'}.meta div{line-height:1.6}.meta b{color:#000}.meta .wide{grid-column:1/-1}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:inherit}th{background:#fff;color:#000;font-weight:800}th,td{padding:'+(receipt?'5px 2px':'10px 7px')+';border:1px solid #000;text-align:right;vertical-align:middle;overflow-wrap:anywhere}tbody tr:nth-child(even){background:#fff}.num{width:7%;text-align:center;color:#000}.item{width:43%}.qty{width:12%;text-align:center}.price{width:18%;direction:ltr;text-align:center}.line{width:20%;direction:ltr;text-align:left;font-weight:700}.imei{font-size:'+(receipt?'9px':'11px')+';font-weight:700;direction:ltr;text-align:right;margin-top:4px;overflow-wrap:anywhere}.total-box{margin-top:'+(receipt?'10px':'20px')+';padding:'+(receipt?'9px 6px':'16px 18px')+';border:2px solid #000;border-radius:0;text-align:center;background:#fff}.total-label{font-size:'+(receipt?'10px':'13px')+';color:#000;font-weight:700}.total-value{font-size:'+(receipt?'19px':'28px')+';font-weight:900;color:#000;direction:ltr;margin:'+(receipt?'3px':'6px')+' 0}.amount-words{font-size:'+(receipt?'10px':'15px')+';font-weight:800;color:#000;line-height:1.8}.foot{text-align:center;color:#000;margin-top:'+(receipt?'12px':'28px')+';padding-top:'+(receipt?'7px':'12px')+';border-top:1px dashed #000;font-size:'+(receipt?'12px':'16px')+'}.thanks{font-size:'+(receipt?'14px':'20px')+';font-weight:900;color:#000;margin-bottom:3px}@page{size:'+(receipt?'58mm auto':'A4')+';margin:'+(receipt?'3mm':'12mm')+'}@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}.paper{width:100%}}'+
- '</style></head><body><main class="paper"><header class="brand">'+logo+'<div><h1 class="brand-name">'+escPrint(brandName)+'</h1>'+contactHtml+'</div></header><div class="doc-title">'+title+'</div><section class="meta"><div><b>رقم الفاتورة:</b> '+escPrint(sale?(head.invoice_no||head.id):("مشتريات رقم "+(head.purchase_number||"—")))+'</div><div><b>التاريخ:</b> '+escPrint(date)+'</div><div><b>رقم فاتورة المورد:</b> '+escPrint(sale?"—":(head.invoice_no||"—"))+'</div><div class="wide"><b>'+(sale?"العميل: ":"المورد: ")+'</b>'+escPrint(customer)+'</div></section><table><thead><tr><th class="num">#</th><th class="item">الصنف</th><th class="qty">الكمية</th><th class="price">سعر الوحدة $</th><th class="line">الإجمالي $</th></tr></thead><tbody>'+rows+'</tbody></table><section class="total-box"><div class="total-label">الإجمالي بالدولار الأمريكي</div><div class="total-value">$'+total+'</div><div class="amount-words">'+escPrint(amountWords)+'</div></section><footer class="foot"><div class="thanks">شكراً لثقتكم بنا</div></footer></main></body></html>
+ '</style></head><body><main class="paper"><header class="brand">'+logo+'<div><h1 class="brand-name">'+escPrint(brandName)+'</h1>'+contactHtml+'</div></header><div class="doc-title">'+title+'</div><section class="meta"><div><b>رقم الفاتورة:</b> '+escPrint(sale?(head.invoice_no||head.id):("مشتريات رقم "+(head.purchase_number||"—")))+'</div><div><b>التاريخ:</b> '+escPrint(date)+'</div><div><b>رقم فاتورة المورد:</b> '+escPrint(sale?"—":(head.invoice_no||"—"))+'</div><div class="wide"><b>'+(sale?"العميل: ":"المورد: ")+'</b>'+escPrint(customer)+'</div></section><table><thead><tr><th class="num">#</th><th class="item">الصنف</th><th class="qty">الكمية</th><th class="price">سعر الوحدة $</th><th class="line">الإجمالي $</th></tr></thead><tbody>'+rows+'</tbody></table><section class="total-box"><div class="total-label">الإجمالي بالدولار الأمريكي</div><div class="total-value">$'+total+'</div><div class="amount-words">'+escPrint(amountWords)+'</div></section><footer class="foot"><div class="thanks">شكراً لثقتكم بنا</div></footer></main></body></html>';
+ win.onload=()=>setTimeout(()=>win.print(),350);
+ win.document.open();win.document.write(html);win.document.close();
+}
+async function reportsPage(h){
+ if(!can("reports.view"))throw Error("لا تملك صلاحية التقارير");
+ if(!branchId)throw Error("اختار فرعاً أولاً");
+ const [{data:s,error:se},{data:p,error:pe},{data:e,error:ee},{data:t,error:te},{data:ct,error:ce},{data:regs,error:re},{data:ret,error:retError}]=await Promise.all([
+  db.from("sales").select("*").eq("branch_id",branchId).eq("status","completed"),
+  db.from("purchases").select("id,invoice_no,total_usd,created_at,supplier:suppliers(name)").eq("branch_id",branchId),
+  db.from("expenses").select("id,description,amount,currency,status,created_at,recorded_by,recorder:profiles!expenses_recorded_by_fkey(full_name,username)").eq("branch_id",branchId),
+  db.from("topups").select("id,category,provider,duration,card_amount_usd,days_count,months_count,quantity,cost_usd,sell_price_usd,sell_price_lbp,sell_currency,paid_usd,paid_lbp,exchange_rate,created_at").eq("branch_id",branchId),
+  db.from("cash_transactions").select("id,direction,description,amount,currency,related_type,created_at").eq("branch_id",branchId),
+  db.from("daily_cash_registers").select("*").eq("branch_id",branchId).order("register_date",{ascending:true}),
+  db.from("pos_returns").select("id,return_type,quantity,identifier,reason,refund_currency,refund_amount,status,created_at,settlement_type,deduction_amount,deduction_currency,exchange_credit_usd,cash_difference_amount,cash_difference_currency,exchange_sale_id,exchange_rate,product:products(name),sale:sales!pos_returns_sale_id_fkey(invoice_no),purchase:purchases(invoice_no),exchange_sale:sales!pos_returns_exchange_sale_id_fkey(invoice_no,total_usd)").eq("branch_id",branchId)
+ ]);
+ if(se)throw se;if(pe)throw pe;if(ee)throw ee;if(te)throw te;if(ce)throw ce;if(re)throw re;if(retError)throw retError;
+ const {data:maintenanceReportRows,error:maintenanceReportError}=await db.from("maintenance").select("id,maintenance_number,customer_name,total_price_usd,repair_only,created_at,maintenance_parts(quantity,line_cost_usd,product:products(name))").eq("branch_id",branchId);
+ if(maintenanceReportError)throw maintenanceReportError;
+ const sales=s||[],purchases=p||[],expenses=e||[],topups=t||[],cash=ct||[],registers=regs||[],returns=ret||[];
+ const saleIds=sales.map(x=>x.id);
+ const {data:payments,error:payError}=saleIds.length?await db.from("sale_payments").select("*").in("sale_id",saleIds):{data:[],error:null};
+ if(payError)throw payError;
+ const salePayments=payments||[];
+ const dateKey=x=>{const d=new Date(x);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+ const today=dateKey(new Date()),sum=(arr,key,filter=()=>true)=>arr.filter(filter).reduce((n,x)=>n+Number(x[key]||0),0);
+ const moneyDate=x=>new Date(x).toLocaleString("ar-LB");
+ const byDate=(arr,day,key="created_at")=>arr.filter(x=>dateKey(x[key])===day);
+ const regMap=new Map(registers.map(x=>[x.register_date,x]));
+ const movement=day=>{
+  const ds=byDate(sales,day),dp=byDate(purchases,day),de=byDate(expenses,day).filter(x=>x.status==="approved"),dt=byDate(topups,day),dc=byDate(cash,day),dr=byDate(returns,day);
+  const ids=new Set(ds.map(x=>x.id)),sp=byDate(salePayments,day).filter(x=>ids.has(x.sale_id));
+  const dollars=dt.filter(x=>x.category==="dollars"||x.category==="days"),months=dt.filter(x=>x.category==="months"),cards=dt.filter(x=>(x.category||"cards")==="cards");
+  const usdSales=sum(sp,"amount",x=>x.currency==="USD"),lbpSales=sum(sp,"amount",x=>x.currency==="LBP");
+  const usdTopup=sum(dt,"paid_usd",x=>x.paid_usd!==null&&x.paid_usd!==undefined)+sum(dt,"sell_price_usd",x=>x.paid_usd===null||x.paid_usd===undefined),lbpTopup=sum(dt,"paid_lbp",x=>x.paid_lbp!==null&&x.paid_lbp!==undefined)+sum(dt,"sell_price_lbp",x=>(x.paid_lbp===null||x.paid_lbp===undefined)&&x.sell_currency==="LBP");
+  const usdTopupCost=sum(dt,"cost_usd"),lbpTopupCost=sum(dt,"cost_lbp");
+  const usdCashIn=sum(dc,"amount",x=>x.currency==="USD"&&x.direction==="in"),usdCashOut=sum(dc,"amount",x=>x.currency==="USD"&&x.direction==="out");
+  const lbpCashIn=sum(dc,"amount",x=>x.currency==="LBP"&&x.direction==="in"),lbpCashOut=sum(dc,"amount",x=>x.currency==="LBP"&&x.direction==="out");
+  const usdExpenses=sum(de,"amount",x=>x.currency==="USD"),lbpExpenses=sum(de,"amount",x=>x.currency==="LBP");
+  const usdPurchase=sum(dp,"total_usd");
+  return {ds,dp,de,dt,dc,dr,sp,dollars,months,cards,usdSales,lbpSales,usdTopup,lbpTopup,usdTopupCost,lbpTopupCost,usdCashIn,usdCashOut,lbpCashIn,lbpCashOut,usdExpenses,lbpExpenses,usdPurchase,usdIn:usdSales+usdTopup+usdCashIn,usdOut:usdPurchase+usdExpenses+usdTopupCost+usdCashOut,lbpIn:lbpSales+lbpTopup+lbpCashIn,lbpOut:lbpExpenses+lbpCashOut+lbpTopupCost};
+ };
+ const shift=(day,n)=>{const d=new Date(day+"T12:00:00");d.setDate(d.getDate()+n);return dateKey(d)};
+ const balances=(opening,day)=>{
+  const m=movement(day);
+  return {cashUsd:Number(opening.cashUsd||0)+m.usdIn-(m.usdOut-m.usdTopupCost),cashLbp:Number(opening.cashLbp||0)+m.lbpIn-(m.lbpOut-m.lbpTopupCost),topUsd:Number(opening.topUsd||0)-m.usdTopupCost,topLbp:Number(opening.topLbp||0)-m.lbpTopupCost};
+ };
+ const openingFor=day=>{
+  const existing=regMap.get(day);
+  if(existing)return {cashUsd:Number(existing.opening_usd||0),cashLbp:Number(existing.opening_lbp||0),topUsd:Number(existing.opening_topup_usd||0),topLbp:Number(existing.opening_topup_lbp||0),row:existing};
+  const previous=shift(day,-1);
+  let prior=[...registers].filter(x=>x.register_date<day).sort((a,b)=>a.register_date.localeCompare(b.register_date)).pop();
+  if(!prior)return {cashUsd:0,cashLbp:0,topUsd:0,topLbp:0,row:null};
+  let opening={cashUsd:Number(prior.opening_usd||0),cashLbp:Number(prior.opening_lbp||0),topUsd:Number(prior.opening_topup_usd||0),topLbp:Number(prior.opening_topup_lbp||0)};
+  let cursor=prior.register_date;
+  while(cursor<=previous){
+   const r=regMap.get(cursor);
+   if(r)opening={cashUsd:Number(r.opening_usd||0),cashLbp:Number(r.opening_lbp||0),topUsd:Number(r.opening_topup_usd||0),topLbp:Number(r.opening_topup_lbp||0)};
+   opening=balances(opening,cursor);
+   if(cursor===previous)break;
+   cursor=shift(cursor,1);
+  }
+  return {...opening,row:null};
+ };
+ const render=day=>{
+  const m=movement(day),o=openingFor(day),openingUsd=o.cashUsd+o.topUsd,openingLbp=o.cashLbp+o.topLbp;
+  const openingLocked=!!o.row||registers.some(x=>x.register_date<day);
+  const close=balances({cashUsd:o.cashUsd,cashLbp:o.cashLbp,topUsd:o.topUsd,topLbp:o.topLbp},day);
+  const closingUsd=close.cashUsd+close.topUsd,closingLbp=close.cashLbp+close.topLbp;
+  const usdPending=sum(byDate(expenses,day),"amount",x=>x.status==="pending"&&x.currency==="USD"),lbpPending=sum(byDate(expenses,day),"amount",x=>x.status==="pending"&&x.currency==="LBP");
+  const topupProfitUsd=m.dt.reduce((n,x)=>{if(x.exchange_rate&&Number(x.exchange_rate)>0)return n+Number(x.sell_price_lbp||0)/Number(x.exchange_rate)-Number(x.cost_usd||0);if(x.sell_currency==="USD")return n+Number(x.sell_price_usd||0)-Number(x.cost_usd||0);return n;},0);
+  const detailRows={
+   sales:m.ds.map(x=>'<tr><td><button type="button" class="btn ghost" data-invoice-open="'+esc(x.id)+'" data-invoice-type="sale">'+esc(x.invoice_no||x.id||"—")+'</button></td><td>$'+Number(x.total_usd||0).toFixed(2)+'</td><td>'+Number(x.total_lbp||0).toLocaleString("en-US")+' ل.ل</td><td>'+moneyDate(x.created_at)+'</td></tr>'),
+   purchases:m.dp.map(x=>'<tr><td><button type="button" class="btn ghost" data-invoice-open="'+esc(x.id)+'" data-invoice-type="purchase">'+esc(x.invoice_no||"—")+'</button></td><td>'+esc(x.supplier?.name||"—")+'</td><td>$'+Number(x.total_usd||0).toFixed(2)+'</td><td>'+moneyDate(x.created_at)+'</td></tr>'),
+   expenses:byDate(expenses,day).map(x=>'<tr><td>'+esc(x.description||"—")+'</td><td>'+Number(x.amount||0).toLocaleString("en-US")+' '+esc(x.currency)+'</td><td>'+esc(x.status||"—")+'</td><td>'+esc(x.recorder?.full_name||x.recorder?.username||"—")+'</td><td>'+moneyDate(x.created_at)+'</td></tr>'),
+   dollars:m.dollars.map(x=>'<tr><td>'+esc(x.provider||"—")+'</td><td>'+(x.category==="days"?Number(x.days_count||0)+" يوم":"$"+Number(x.card_amount_usd||0).toFixed(2))+'</td><td>'+Number(x.quantity||1)+'</td><td>'+(x.sell_currency==="LBP"?Number(x.sell_price_lbp||0).toLocaleString("en-US")+" ل.ل":"$"+Number(x.sell_price_usd||0).toFixed(2))+'</td><td>كلفة $'+Number(x.cost_usd||0).toFixed(2)+'</td><td>'+moneyDate(x.created_at)+'</td></tr>'),
+   months:m.months.map(x=>'<tr><td>'+esc(x.provider||"—")+'</td><td>'+Number(x.months_count||0)+' شهر</td><td>'+(x.sell_currency==="LBP"?Number(x.sell_price_lbp||0).toLocaleString("en-US")+" ل.ل":"$"+Number(x.sell_price_usd||0).toFixed(2))+'</td><td>كلفة $'+Number(x.cost_usd||0).toFixed(2)+'</td><td>'+moneyDate(x.created_at)+'</td></tr>'),
+   cards:m.cards.map(x=>'<tr><td>'+esc(x.provider||"—")+'</td><td>'+Number(x.quantity||1)+'</td><td>'+(x.sell_currency==="LBP"?Number(x.sell_price_lbp||0).toLocaleString("en-US")+" ل.ل":"$"+Number(x.sell_price_usd||0).toFixed(2))+'</td><td>$'+Number(x.cost_usd||0).toFixed(2)+'</td><td>'+moneyDate(x.created_at)+'</td></tr>'),
+   cash:m.dc.map(x=>'<tr><td>'+(x.direction==="in"?"وارد":"صادر")+'</td><td>'+esc(x.description||"—")+'</td><td>'+Number(x.amount||0).toLocaleString("en-US")+' '+esc(x.currency)+'</td><td>'+esc(x.related_type||"يدوي")+'</td><td>'+moneyDate(x.created_at)+'</td></tr>'),
+   returns:m.dr.map(x=>'<tr><td><button type="button" class="btn ghost" data-return-open="'+esc(x.id)+'">'+(x.return_type==="sale"?"مرتجع مبيعات":"مرتجع مشتريات")+(x.settlement_type==="exchange"?" · تبديل":" · نقدي")+'</button></td><td>'+esc(x.product?.name||"—")+'</td><td>'+esc(x.return_type==="sale"?(x.sale?.invoice_no||"—"):(x.purchase?.invoice_no||"—"))+'</td><td>'+Number(x.quantity||0)+'</td><td>'+esc(x.identifier||"—")+'</td><td>'+Number(x.refund_amount||0).toLocaleString("en-US")+' '+esc(x.refund_currency)+'</td><td>'+Number(x.deduction_amount||0).toLocaleString("en-US")+' '+esc(x.deduction_currency||"")+'</td><td>'+(Number(x.cash_difference_amount||0)>0?(Number(x.exchange_sale?.total_usd||0)>Number(x.exchange_credit_usd||0)?"على الزبون: ":"للزبون: ")+Number(x.cash_difference_amount||0).toLocaleString("en-US")+' '+esc(x.cash_difference_currency||""):"—")+'</td><td>'+esc(x.exchange_sale?.invoice_no||"—")+'</td><td>'+moneyDate(x.created_at)+'</td></tr>')
+  };
+  const detailHeaders={sales:"<th>رقم الفاتورة</th><th>USD</th><th>LBP</th><th>التاريخ</th>",purchases:"<th>الفاتورة</th><th>المورد</th><th>الإجمالي</th><th>التاريخ</th>",expenses:"<th>البيان</th><th>المبلغ</th><th>الحالة</th><th>المسجّل</th><th>التاريخ</th>",dollars:"<th>الشركة</th><th>التعبئة</th><th>الكمية</th><th>المبيع</th><th>الكلفة</th><th>التاريخ</th>",months:"<th>الشركة</th><th>المدة</th><th>المبيع</th><th>الكلفة</th><th>التاريخ</th>",cards:"<th>الشركة</th><th>الكمية</th><th>المبيع</th><th>الكلفة</th><th>التاريخ</th>",cash:"<th>الحركة</th><th>البيان</th><th>المبلغ</th><th>النوع</th><th>التاريخ</th>",returns:"<th>نوع المرتجع</th><th>الصنف</th><th>الفاتورة الأصلية</th><th>الكمية</th><th>IMEI / Serial</th><th>القيمة</th><th>الحسم</th><th>فرق النقد</th><th>الفاتورة البديلة</th><th>التاريخ</th>"};
+  const titles={sales:"تفاصيل المبيعات",purchases:"تفاصيل المشتريات",expenses:"تفاصيل المصاريف",dollars:"تفاصيل بيع الدولارات",months:"تفاصيل بيع الأشهر",cards:"تفاصيل بيع الكروت",cash:"تفاصيل الصندوق",returns:"تفاصيل المرتجعات"};
+  h.innerHTML='<div class="panel"><div class="sectionhead"><h2>التقارير اليومية والصندوق</h2><span class="tag">'+esc(branches.find(b=>b.id===branchId)?.name||"")+'</span></div><p class="muted">اختار التاريخ. رصيد Top Up جزء من إجمالي الصندوق، مع إظهار رصيده منفصلاً للتوضيح.</p><div class="formgrid"><div><label>تاريخ التقرير</label><input id="reportDate" type="date" value="'+day+'"></div><div style="display:flex;align-items:end"><button class="btn" id="showReportDate">عرض التقرير</button></div></div></div>'+
+  '<div class="panel"><div class="sectionhead"><h2>الأرصدة الافتتاحية</h2><span class="tag">'+(o.row?"محفوظة ومقفلة":(openingLocked?"مُرحّلة تلقائياً من إقفال اليوم السابق":"بانتظار أول حفظ"))+'</span></div><div class="formgrid">'+
+  '<div><label>الصندوق الافتتاحي بالدولار</label><input id="openUsd" type="number"'+(openingLocked?' readonly':'')+' min="0" step=".01" value="'+o.cashUsd.toFixed(2)+'"></div><div><label>الصندوق الافتتاحي بالليرة (بالآلاف)</label><input id="openLbp" type="number"'+(openingLocked?' readonly':'')+' min="0" step="1" value="'+(o.cashLbp/1000).toString()+'"></div>'+
+  '<div><label>رصيد Top Up الافتتاحي بالدولار</label><input id="openTopUsd" type="number"'+(openingLocked?' readonly':'')+' min="0" step=".01" value="'+o.topUsd.toFixed(2)+'"></div><div><label>رصيد Top Up الافتتاحي بالليرة (بالآلاف)</label><input id="openTopLbp" type="number"'+(openingLocked?' readonly':'')+' min="0" step="1" value="'+(o.topLbp/1000).toString()+'"></div></div>'+
+  (can("cash.create")&&!openingLocked?'<button class="btn green" id="saveOpening" style="margin-top:12px">حفظ الأرصدة الافتتاحية نهائياً</button><div id="openingMsg" class="msg"></div>':'<p class="muted">'+(openingLocked?"هالأرصدة ثابتة وما في تعديل أو حذف بعد الحفظ.":"تحتاج صلاحية حركة الصندوق لحفظ الأرصدة الافتتاحية.")+'</p>')+'</div>'+
+  '<div class="grid"><div class="panel"><div class="muted">إجمالي الافتتاحي USD</div><h2>$'+openingUsd.toFixed(2)+'</h2><div class="muted">يشمل Top Up: $'+o.topUsd.toFixed(2)+'</div></div><div class="panel"><div class="muted">إجمالي الافتتاحي LBP</div><h2>'+openingLbp.toLocaleString("en-US")+' ل.ل</h2><div class="muted">يشمل Top Up: '+o.topLbp.toLocaleString("en-US")+' ل.ل</div></div></div>'+
+  '<div class="panel"><h2>حركة اليوم</h2><div class="grid"><div><div class="muted">وارد USD</div><b>$'+m.usdIn.toFixed(2)+'</b></div><div><div class="muted">صادر USD</div><b>$'+m.usdOut.toFixed(2)+'</b></div><div><div class="muted">وارد LBP</div><b>'+m.lbpIn.toLocaleString("en-US")+' ل.ل</b></div><div><div class="muted">صادر LBP</div><b>'+m.lbpOut.toLocaleString("en-US")+' ل.ل</b></div></div></div>'+
+  '<div class="grid"><div class="panel"><div class="muted">إقفال الصندوق الإجمالي USD</div><h2>$'+closingUsd.toFixed(2)+'</h2><div class="muted">منه رصيد Top Up: $'+close.topUsd.toFixed(2)+'</div></div><div class="panel"><div class="muted">إقفال الصندوق الإجمالي LBP</div><h2>'+closingLbp.toLocaleString("en-US")+' ل.ل</h2><div class="muted">منه رصيد Top Up: '+close.topLbp.toLocaleString("en-US")+' ل.ل</div></div></div>'+
+  '<div class="panel"><h2>ملخص التعبئة</h2><div class="grid"><div><div class="muted">بيع دولارات · الكلفة</div><b>$'+sum(m.dollars,"cost_usd").toFixed(2)+'</b><div class="muted">مبيع $'+sum(m.dollars,"sell_price_usd").toFixed(2)+' · '+sum(m.dollars,"sell_price_lbp",x=>x.sell_currency==="LBP").toLocaleString("en-US")+' ل.ل</div></div><div><div class="muted">بيع أشهر · الكلفة</div><b>$'+sum(m.months,"cost_usd").toFixed(2)+'</b><div class="muted">مبيع $'+sum(m.months,"sell_price_usd").toFixed(2)+' · '+sum(m.months,"sell_price_lbp",x=>x.sell_currency==="LBP").toLocaleString("en-US")+' ل.ل</div></div><div><div class="muted">بيع كروت · الكلفة</div><b>$'+sum(m.cards,"cost_usd").toFixed(2)+'</b><div class="muted">مبيع $'+sum(m.cards,"sell_price_usd").toFixed(2)+' · '+sum(m.cards,"sell_price_lbp",x=>x.sell_currency==="LBP").toLocaleString("en-US")+' ل.ل</div></div></div></div>'+
+  '<div class="panel"><div class="sectionhead"><h2>ملخص اليوم</h2><span class="tag">'+(m.ds.length+m.dp.length+m.de.length+m.dt.length+m.dc.length+m.dr.length)+' حركة</span></div><div class="grid">'+
+  '<button type="button" class="panel" data-report-detail="sales"><div class="muted">المبيعات المكتملة</div><h2>'+m.ds.length+' فاتورة</h2><b>$'+sum(m.ds,"total_usd").toFixed(2)+'</b></button>'+
+  '<button type="button" class="panel" data-report-detail="purchases"><div class="muted">المشتريات</div><h2>'+m.dp.length+' فاتورة</h2><b>$'+m.usdPurchase.toFixed(2)+'</b></button>'+
+  '<button type="button" class="panel" data-report-detail="expenses"><div class="muted">المصاريف المعتمدة</div><h2>$'+m.usdExpenses.toFixed(2)+'</h2><div class="muted">'+m.lbpExpenses.toLocaleString("en-US")+' ل.ل · بانتظار: $'+usdPending.toFixed(2)+' / '+lbpPending.toLocaleString("en-US")+' ل.ل</div></button>'+
+  '<button type="button" class="panel" data-report-detail="dollars"><div class="muted">بيع دولارات</div><h2>'+m.dollars.length+' عملية</h2><b>كلفة $'+sum(m.dollars,"cost_usd").toFixed(2)+'</b></button>'+
+  '<button type="button" class="panel" data-report-detail="months"><div class="muted">بيع أشهر</div><h2>'+m.months.length+' عملية</h2><b>كلفة $'+sum(m.months,"cost_usd").toFixed(2)+'</b></button>'+
+  '<button type="button" class="panel" data-report-detail="cards"><div class="muted">بيع كروت</div><h2>'+m.cards.length+' عملية</h2><b>كلفة $'+sum(m.cards,"cost_usd").toFixed(2)+'</b></button>'+
+  '<button type="button" class="panel" data-report-detail="cash"><div class="muted">ربح التعبئة بالدولار</div><h2>$'+topupProfitUsd.toFixed(2)+'</h2><div class="muted">قبل المصاريف العامة، ولا يشمل ربح البضاعة</div></button></div></div>'+
+  '<div class="panel" id="reportDetails"><div class="muted">اكبس على أي قسم لعرض التفاصيل.</div></div><div class="panel" id="reportInvoicePreview"><div class="muted">اختار رقم فاتورة لعرضها بدون تعديل.</div></div>'+
+  '<div class="panel notice">إقفال الصندوق محسوب من المقبوضات الفعلية، التعبئة، المشتريات، المصاريف المعتمدة وحركات الصندوق والمرتجعات. ربح الأجهزة والإكسسوارات النهائي يحتاج حفظ كلفة القطعة وقت البيع؛ لذلك ما رح أعرض رقم ربح إجمالي مضلّل. المصاريف المعلّقة لا تُخصم قبل اعتمادها.</div>';
+  const maintenanceForDay=(maintenanceReportRows||[]).filter(x=>dateKey(x.created_at)===day);
+  const maintenanceRevenue=maintenanceForDay.reduce((n,x)=>n+Number(x.total_price_usd||0),0);
+  const maintenanceCost=maintenanceForDay.reduce((n,x)=>n+(x.maintenance_parts||[]).reduce((a,p)=>a+Number(p.line_cost_usd||0),0),0);
+  const maintenanceProfit=maintenanceForDay.reduce((n,x)=>{const c=(x.maintenance_parts||[]).reduce((a,p)=>a+Number(p.line_cost_usd||0),0);return n+(x.repair_only?Number(x.total_price_usd||0):Number(x.total_price_usd||0)-c)},0);
+  const maintenancePanel=document.createElement("div");maintenancePanel.className="panel";
+  const maintenanceTitle=document.createElement("h2");maintenanceTitle.textContent="تقرير الصيانة";
+  const maintenanceSummary=document.createElement("div");maintenanceSummary.className="grid";
+  maintenanceSummary.innerHTML='<div><div class="muted">عدد الطلبات</div><h3>'+maintenanceForDay.length+'</h3></div><div><div class="muted">إجمالي المبيع</div><h3>$'+maintenanceRevenue.toFixed(2)+'</h3></div><div><div class="muted">تكلفة القطع</div><h3>$'+maintenanceCost.toFixed(2)+'</h3></div><div><div class="muted">الربح</div><h3>$'+maintenanceProfit.toFixed(2)+'</h3></div>';
+  const maintenanceDetails=document.createElement("details");maintenanceDetails.style.marginTop="12px";
+  const maintenanceSummaryLabel=document.createElement("summary");maintenanceSummaryLabel.textContent="عرض تفاصيل طلبات الصيانة";maintenanceSummaryLabel.style.cursor="pointer";
+  const maintenanceTable=document.createElement("div");maintenanceTable.className="tablewrap";
+  const maintenanceRows=maintenanceForDay.map(x=>{const parts=x.maintenance_parts||[],cost=parts.reduce((n,p)=>n+Number(p.line_cost_usd||0),0),price=Number(x.total_price_usd||0),profit=x.repair_only?price:price-cost;return '<tr><td>#'+esc(String(x.maintenance_number||"—"))+'</td><td>'+esc(x.customer_name||"—")+'</td><td>'+(x.repair_only?"أجرة تصليح فقط":parts.map(p=>esc(p.product?.name||"قطعة")+" × "+Number(p.quantity||0)).join("، "))+'</td><td>$'+price.toFixed(2)+'</td><td>$'+cost.toFixed(2)+'</td><td>$'+profit.toFixed(2)+'</td></tr>'}).join("");
+  maintenanceTable.innerHTML='<table><thead><tr><th>رقم الصيانة</th><th>العميل</th><th>القطع / الخدمة</th><th>المبيع</th><th>الكلفة</th><th>الربح</th></tr></thead><tbody>'+(maintenanceRows||'<tr><td colspan="6">ما في طلبات صيانة بهيدا التاريخ</td></tr>')+'</tbody></table>';
+  maintenanceDetails.append(maintenanceSummaryLabel,maintenanceTable);maintenancePanel.append(maintenanceTitle,maintenanceSummary,maintenanceDetails);h.querySelector("#reportDetails")?.before(maintenancePanel);
+  const returnsGrid=h.querySelector('[data-report-detail="cash"]')?.parentElement;
+  if(returnsGrid){
+   returnsGrid.insertAdjacentHTML("beforeend",'<button type="button" class="panel" data-report-detail="returns"><div class="muted">المرتجعات</div><h2>'+m.dr.length+' مرتجع</h2><div class="muted">اضغط لعرض التفاصيل</div></button>');
+   const retainedReturnProfit=m.dr.filter(x=>x.return_type==="sale"&&x.settlement_type==="cash").reduce((n,x)=>n+(x.deduction_currency==="LBP"?Number(x.deduction_amount||0)/Number(x.exchange_rate||1):Number(x.deduction_amount||0)),0);
+   const profitCard=document.createElement("div");profitCard.className="panel";
+   const profitLabel=document.createElement("div");profitLabel.className="muted";profitLabel.textContent="ربح صافي من حسومات الاسترداد النقدي";
+   const profitValue=document.createElement("h2");profitValue.textContent="$"+retainedReturnProfit.toFixed(2);
+   const profitNote=document.createElement("div");profitNote.className="muted";profitNote.textContent="الحسم المحتفظ فيه بعد ردّ المبلغ للزبون، ولا يدخل ضمن حركة الصندوق كوارد جديد";
+   profitCard.append(profitLabel,profitValue,profitNote);returnsGrid.append(profitCard);
+  }
+  const openReportInvoice=async(type,id)=>{
+   const box=$("reportInvoicePreview");box.textContent="جارٍ تحميل الفاتورة...";
+   try{
+    let head,items,payments=[];
+    if(type==="sale"){
+     const [a,b,c]=await Promise.all([db.from("sales").select("*").eq("id",id).eq("branch_id",branchId).single(),db.from("sale_items").select("quantity,description,unit_price_usd,line_total_usd,serial_number,product:products(name,barcode)").eq("sale_id",id),db.from("sale_payments").select("currency,amount").eq("sale_id",id)]);
+     if(a.error)throw a.error;if(b.error)throw b.error;if(c.error)throw c.error;head=a.data;items=b.data||[];payments=c.data||[];
+    }else{
+     const [a,b]=await Promise.all([db.from("purchases").select("*,supplier:suppliers(name)").eq("id",id).eq("branch_id",branchId).single(),db.from("purchase_items").select("quantity,unit_cost_usd,line_total_usd,specifications,condition_status,repair_notes,product:products(name,barcode)").eq("purchase_id",id)]);
+     if(a.error)throw a.error;if(b.error)throw b.error;head=a.data;items=b.data||[];
+    }
+    box.innerHTML="";const heading=document.createElement("h2");heading.textContent=type==="sale"?"فاتورة مبيعات "+(head.invoice_no||head.id):"فاتورة مشتريات رقم "+(head.purchase_number||"—");box.appendChild(heading);
+    const readOnly=document.createElement("p");readOnly.textContent="عرض فقط — لا يمكن تعديل الفاتورة";box.appendChild(readOnly);
+    const summary=document.createElement("p");summary.textContent="التاريخ: "+new Date(head.created_at).toLocaleString("ar-LB")+" | "+(type==="sale"?"العميل: "+(head.customer_name||"—"):"المورد: "+(head.supplier?.name||"—")+(head.invoice_no?" | رقم فاتورة المورد: "+head.invoice_no:""))+" | الإجمالي: $"+Number(head.total_usd||0).toFixed(2)+(type==="sale"?" | "+Number(head.total_lbp||0).toLocaleString("en-US")+" ل.ل":"");box.appendChild(summary);
+    if(type==="sale"){const pay=document.createElement("p");pay.textContent="الدفعات: "+payments.map(x=>x.currency+" "+Number(x.amount||0).toLocaleString("en-US")).join(" — ");box.appendChild(pay);}
+    const table=document.createElement("table");table.innerHTML="<thead><tr><th>الصنف</th><th>الباركود</th><th>الكمية</th><th>"+(type==="sale"?"سعر البيع":"كلفة الوحدة")+"</th><th>الإجمالي</th>"+(type==="sale"?"<th>IMEI / Serial</th>":"<th>المواصفات</th><th>الحالة</th><th>شو مصلّح فيه</th>")+"</tr></thead><tbody></tbody>";const tbody=table.querySelector("tbody");
+    items.forEach(x=>{const tr=document.createElement("tr");const vals=[x.product?.name||x.description||"—",x.product?.barcode||"—",String(x.quantity||0),"$"+Number(type==="sale"?x.unit_price_usd:(x.unit_cost_usd||0)).toFixed(2),"$"+Number(x.line_total_usd||0).toFixed(2)];if(type==="sale")vals.push(x.serial_number||"—");else vals.push(x.specifications||"—",x.condition_status==="used"?"مستعمل":"جديد",x.repair_notes||"—");vals.forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});tbody.appendChild(tr)});
+    const tableWrap=document.createElement("div");tableWrap.className="tablewrap";tableWrap.appendChild(table);box.appendChild(tableWrap);
+    const printActions=document.createElement("div");printActions.className="actions";
+    const a4=document.createElement("button");a4.type="button";a4.className="btn";a4.textContent="طباعة A4 / PDF";
+    a4.onclick=()=>printPOSDocument(type,"a4",head,items,payments);
+    const receipt=document.createElement("button");receipt.type="button";receipt.className="btn ghost";receipt.textContent="طباعة Receipt 58mm";
+    receipt.onclick=()=>printPOSDocument(type,"receipt",head,items,payments);
+    printActions.append(a4,receipt);box.appendChild(printActions);
+   }catch(err){box.textContent=err.message||"تعذّر تحميل الفاتورة";}
+  };
+  const openReportReturn=async(id)=>{
+   const box=$("reportInvoicePreview");box.textContent="جارٍ تحميل تفاصيل المرتجع...";
+   try{
+    const {data:r,error}=await db.from("pos_returns").select("*,product:products(name,barcode),sale:sales!pos_returns_sale_id_fkey(invoice_no,customer_name),purchase:purchases(invoice_no,supplier:suppliers(name)),exchange_sale:sales!pos_returns_exchange_sale_id_fkey(invoice_no,total_usd),recorder:profiles!pos_returns_recorded_by_fkey(full_name,username)").eq("id",id).eq("branch_id",branchId).single();
+    if(error)throw error;
+    box.innerHTML="";const h2=document.createElement("h2");h2.textContent=r.return_type==="sale"?"تفاصيل مرتجع مبيعات":"تفاصيل مرتجع مشتريات";box.appendChild(h2);
+    const values=[["الصنف",r.product?.name||"—"],["الفاتورة الأصلية",r.return_type==="sale"?(r.sale?.invoice_no||"—"):(r.purchase?.invoice_no||"—")],["العميل / المورد",r.return_type==="sale"?(r.sale?.customer_name||"—"):(r.purchase?.supplier?.name||"—")],["الكمية",String(r.quantity)],["IMEI / Serial",r.identifier||"—"],["القيمة الأصلية",Number(r.refund_amount||0).toLocaleString("en-US")+" "+r.refund_currency],["المبلغ المدفوع فعلياً للزبون",r.settlement_type==="cash"?(Number(r.refund_amount||0)-Number(r.deduction_amount||0)).toLocaleString("en-US")+" "+r.refund_currency:"—"],["طريقة التسوية",r.settlement_type==="exchange"?"تبديل بمنتج جديد":"استرداد نقدي"],["الحسم الثابت",Number(r.deduction_amount||0).toLocaleString("en-US")+" "+(r.deduction_currency||"")],["رصيد التبديل بعد الحسم",r.exchange_credit_usd==null?"—":"$"+Number(r.exchange_credit_usd).toFixed(2)],["الفاتورة البديلة",r.exchange_sale?.invoice_no||"—"],["فرق النقد",(Number(r.cash_difference_amount||0)>0?(Number(r.exchange_sale?.total_usd||0)>Number(r.exchange_credit_usd||0)?"الزبون دفع: ":"ردّينا للزبون: "):"لا يوجد فرق نقدي")+(Number(r.cash_difference_amount||0)>0?" "+Number(r.cash_difference_amount||0).toLocaleString("en-US")+" "+(r.cash_difference_currency||""):"")],["سبب المرتجع",r.reason||"غير محدد"],["الحالة",r.status==="approved"?"مسجّل ومعتمد":r.status],["سجّله",r.recorder?.full_name||r.recorder?.username||"—"],["التاريخ",new Date(r.created_at).toLocaleString("ar-LB")]];
+    const table=document.createElement("table");table.innerHTML="<tbody></tbody>";const tb=table.querySelector("tbody");
+    values.forEach(([k,v])=>{const tr=document.createElement("tr"),a=document.createElement("th"),b=document.createElement("td");a.textContent=k;b.textContent=v;tr.append(a,b);tb.appendChild(tr)});
+    const wrap=document.createElement("div");wrap.className="tablewrap";wrap.appendChild(table);box.appendChild(wrap);
+   }catch(err){box.textContent=err.message||"تعذّر تحميل تفاصيل المرتجع";}
+  };
+  h.querySelectorAll("[data-report-detail]").forEach(btn=>btn.onclick=()=>{const key=btn.dataset.reportDetail,rows=detailRows[key]||[];h.querySelectorAll("[data-report-detail]").forEach(x=>x.style.outline=x===btn?"2px solid var(--accent)":"");$("reportDetails").innerHTML='<div class="sectionhead"><h2>'+titles[key]+'</h2><span class="tag">'+rows.length+' عملية</span></div><div class="tablewrap"><table><thead><tr>'+detailHeaders[key]+'</tr></thead><tbody>'+(rows.length?rows.join(""):'<tr><td colspan="6" class="muted">ما في عمليات بهيدا التاريخ</td></tr>')+'</tbody></table></div>'; $("reportDetails").querySelectorAll("[data-invoice-open]").forEach(b=>b.onclick=()=>openReportInvoice(b.dataset.invoiceType,b.dataset.invoiceOpen));$("reportDetails").querySelectorAll("[data-return-open]").forEach(b=>b.onclick=()=>openReportReturn(b.dataset.returnOpen));});
+  $("showReportDate").onclick=()=>{const v=$("reportDate").value;if(v)render(v)};
+  $("reportDate").onchange=()=>{if($("reportDate").value)render($("reportDate").value)};
+  if($("saveOpening"))$("saveOpening").onclick=async()=>{
+   const b=$("saveOpening");b.disabled=true;
+   try{
+    const vals={opening_usd:Number($("openUsd").value),opening_lbp:Number($("openLbp").value)*1000,opening_topup_usd:Number($("openTopUsd").value),opening_topup_lbp:Number($("openTopLbp").value)*1000};
+    if(Object.values(vals).some(v=>!Number.isFinite(v)||v<0))throw Error("أدخل أرصدة صحيحة وغير سالبة");
+    const payload={branch_id:branchId,register_date:day,...vals,updated_by:user.id};
+    const result=await db.from("daily_cash_registers").insert({...payload,created_by:user.id});
+    if(result.error)throw result.error;
+    await reportsPage(h);
+    const notice=$("openingMsg");if(notice)msg("openingMsg","تم حفظ رصيد اليوم. سيُرحّل إقفال اليوم تلقائياً لليوم التالي.",true);
+   }catch(err){msg("openingMsg",err.message)}finally{b.disabled=false}
+  };
+ };
+ render(today);
+}
+async function settingsPage(h){
+ if(!can("settings.manage"))throw Error("لا تملك صلاحية الإعدادات");
+ const [{data:r,error},{data:brand,error:brandError},{data:pending,error:pendingError}]=await Promise.all([
+  db.from("app_fx_rate").select("*").eq("singleton",true).maybeSingle(),
+  db.from("app_branding").select("app_name,logo_data_url,store_address,store_phone").eq("singleton",true).maybeSingle(),
+  db.from("fx_rate_change_requests").select("id,old_rate,requested_rate,requested_by,created_at").eq("status","pending").order("created_at",{ascending:false}).limit(1)
+ ]);
+ if(error)throw error;if(brandError)throw brandError;if(pendingError)throw pendingError;
+ appBranding={app_name:brand?.app_name||"نظام نقاط البيع",logo_data_url:brand?.logo_data_url||null,store_address:brand?.store_address||"",store_phone:brand?.store_phone||""};
+ let requester=null;
+ if(pending?.[0]){
+  const {data:person,error:personError}=await db.from("profiles").select("id,full_name,username").eq("id",pending[0].requested_by).maybeSingle();
+  if(personError)throw personError;requester=person;
+ }
+ const request=pending?.[0]||null;
+ const pendingHtml=request?'<div class="panel notice"><h3>🔔 طلب تعديل سعر الصرف بانتظار المراجعة</h3><p>طلب من: '+esc(requester?.full_name||requester?.username||"مستخدم")+'</p><p>السعر الحالي: '+(request.old_rate==null?"غير محدد":Number(request.old_rate).toLocaleString("en-US"))+' ل.ل لكل دولار</p><p>السعر المطلوب: <b>'+Number(request.requested_rate).toLocaleString("en-US")+'</b> ل.ل لكل دولار</p><p class="muted">'+new Date(request.created_at).toLocaleString("ar-LB")+'</p>'+(request.requested_by===user.id?'<p>طلبك بانتظار مراجعة مدير آخر.</p>':'<div class="actions"><button class="btn green" id="approveFx">قبول التعديل</button><button class="btn red" id="rejectFx">رفض التعديل</button></div>')+'</div>':'';
+ h.innerHTML='<div class="panel"><h2>اسم البرنامج والشعار</h2><p class="muted">غيّر الاسم وارفع شعارك ليظهر في شاشة الدخول والقائمة الرئيسية.</p><label>اسم البرنامج</label><input id="brandName" maxlength="80" value="'+esc(appBranding.app_name)+'" placeholder="اكتب اسم البرنامج"><label>عنوان المحل</label><input id="storeAddress" maxlength="180" value="'+esc(appBranding.store_address)+'" placeholder="أدخل عنوان المحل"><label>رقم الهاتف</label><input id="storePhone" type="tel" inputmode="tel" maxlength="40" value="'+esc(appBranding.store_phone)+'" placeholder="أدخل رقم الهاتف"><label>الشعار</label><input id="brandLogo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"><div id="brandPreview" style="margin-top:12px;min-height:64px;display:flex;align-items:center;gap:12px">'+(appBranding.logo_data_url?'<img src="'+appBranding.logo_data_url+'" style="width:72px;height:72px;object-fit:contain;background:#fff;border-radius:10px;padding:5px">':'<span class="muted">لم يتم اختيار شعار بعد</span>')+'</div><div class="actions"><button class="btn" id="saveBrand">حفظ الاسم والشعار</button><button class="btn ghost" id="removeBrand">إزالة الشعار</button></div><div id="brandMsg" class="msg"></div></div><div class="panel"><h2>سعر الصرف المعتمد للبرنامج كله</h2><p class="muted">سعر واحد مشترك لكل الفروع والأقسام. كل فاتورة جديدة تحفظ سعر الصرف المعتمد وقت تسجيلها.</p><div class="notice">السعر الحالي: <b>'+(r?Number(r.lbp_per_usd).toLocaleString("en-US")+" ل.ل لكل دولار":"لم يتم اعتماد سعر صرف بعد")+'</b></div><label>'+(r?"السعر الجديد المطلوب":"سعر الصرف الأول")+'</label><input id="fxRate" type="number" min="1" step="1" placeholder="اكتب عدد الليرات لكل دولار" value=""><button class="btn" id="saveFx" '+(request?'disabled':'')+'>'+(r?"إرسال طلب تعديل السعر للمدير":"اعتماد سعر الصرف لأول مرة")+'</button><div id="fxMsg" class="msg"></div></div>'+pendingHtml;
+ let selectedLogo=appBranding.logo_data_url;
+ $("brandLogo").onchange=async()=>{const file=$("brandLogo").files?.[0];if(!file)return;if(!file.type.startsWith("image/")){msg("brandMsg","اختر ملف صورة صالحاً");return}if(file.size>350*1024){msg("brandMsg","حجم الشعار كبير. اختر صورة لا تتجاوز 350 كيلوبايت.");$("brandLogo").value="";return}const reader=new FileReader();reader.onload=()=>{selectedLogo=String(reader.result);$("brandPreview").innerHTML='<img src="'+selectedLogo+'" style="width:72px;height:72px;object-fit:contain;background:#fff;border-radius:10px;padding:5px">'};reader.onerror=()=>msg("brandMsg","تعذّرت قراءة الصورة");reader.readAsDataURL(file)};
+ $("removeBrand").onclick=()=>{selectedLogo=null;$("brandLogo").value="";$("brandPreview").innerHTML='<span class="muted">سيتم إزالة الشعار عند الحفظ</span>'};
+ $("saveBrand").onclick=async()=>{const name=$("brandName").value.trim();if(!name){msg("brandMsg","اكتب اسم البرنامج أولاً");return}const b=$("saveBrand");b.disabled=true;try{const storeAddress=$("storeAddress").value.trim(),storePhone=$("storePhone").value.trim();const {error}=await db.from("app_branding").upsert({singleton:true,app_name:name,logo_data_url:selectedLogo,store_address:storeAddress,store_phone:storePhone,updated_at:new Date().toISOString()},{onConflict:"singleton"});if(error)throw error;appBranding={app_name:name,logo_data_url:selectedLogo,store_address:storeAddress,store_phone:storePhone};applyBranding();msg("brandMsg","تم حفظ اسم المحل والعنوان ورقم الهاتف والشعار. ستظهر بيانات التواصل على الفواتير.",true)}catch(e){msg("brandMsg","تعذّر الحفظ: "+e.message)}finally{b.disabled=false}};
+ $("saveFx").onclick=async()=>{const value=Number($("fxRate").value);if(!Number.isFinite(value)||value<=0){msg("fxMsg","أدخل سعر صرف صحيحاً");return}const b=$("saveFx");b.disabled=true;try{const {data,error}=await db.rpc("request_app_fx_rate_change",{p_new_rate:value});if(error)throw error;if(data?.status==="initialized")msg("fxMsg","تم اعتماد سعر الصرف الأول وتطبيقه على كل الأقسام.",true);else if(data?.status==="pending")msg("fxMsg","تم إرسال طلب تعديل سعر الصرف للمدير. لن يتغيّر السعر قبل الموافقة.",true);else msg("fxMsg","السعر نفسه معتمد حالياً.",true);await settingsPage(h)}catch(e){msg("fxMsg",e.message)}finally{if($("saveFx"))$("saveFx").disabled=false}};
+ if(request&&request.requested_by!==user.id){
+  const review=async approve=>{const buttons=[$("approveFx"),$("rejectFx")].filter(Boolean);buttons.forEach(x=>x.disabled=true);try{const {data,error}=await db.rpc("review_app_fx_rate_change",{p_request_id:request.id,p_approve:approve});if(error)throw error;await settingsPage(h)}catch(e){msg("fxMsg",e.message);buttons.forEach(x=>x.disabled=false)}};
+  $("approveFx").onclick=()=>review(true);$("rejectFx").onclick=()=>review(false);
+ }
+}
+
+loadBranding();
+ const recoveryRequested=initialRecoveryRequested;if(recoveryRequested){showRecovery(null);msg("recoveryMsg","عم نتحقق من رابط الاستعادة...");}db.auth.getSession().then(async({data,error})=>{if(recoveryRequested){if(data?.session){showRecovery(data.session);msg("recoveryMsg","أدخل كلمة المرور الجديدة ثم احفظها.",true)}else{showRecovery(null);msg("recoveryMsg","تعذّر تأكيد رابط الاستعادة. قد يكون الرابط منتهي الصلاحية أو استُخدم سابقاً.");}return}if(data.session?.user){try{await loadContext(data.session.user)}catch(e){await db.auth.signOut();$("loginMsg").textContent=e.message}}});
+</script>
+<script>
+(function(){
+ const root=document.documentElement;
+ const button=document.getElementById("themeToggle");
+ let theme="dark";
+ try{theme=localStorage.getItem("pos-theme")==="light"?"light":"dark"}catch(_){}
+ function applyTheme(){
+  root.setAttribute("data-theme",theme);
+  if(button){button.textContent=theme==="dark"?"☀️ الوضع الفاتح":"🌙 الوضع الداكن";button.setAttribute("aria-pressed",String(theme==="light"));}
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.setAttribute("content",theme==="dark"?"#080f1c":"#f1f5fb");
+ }
+ applyTheme();
+ if(button)button.addEventListener("click",function(){
+  theme=theme==="dark"?"light":"dark";
+  try{localStorage.setItem("pos-theme",theme)}catch(_){}
+  applyTheme();
+ });
+})();
+</script></body></html>
