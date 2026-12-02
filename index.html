@@ -660,7 +660,7 @@ async function quickPosPage(h){
  };
  h.querySelectorAll("[data-topup-category]").forEach(b=>b.onclick=()=>{topupCategory=b.dataset.topupCategory;topupProvider=null;renderTopupSubmenu()});
  const phoneSearch=$("quickPhoneSearch");if(phoneSearch)phoneSearch.oninput=()=>{const term=phoneSearch.value.trim().toLowerCase();h.querySelectorAll("[data-qp]").forEach(tile=>{tile.classList.toggle("hidden",!tile.textContent.toLowerCase().includes(term))})};
- const phoneSearch=$("quickPhoneSearch");if(phoneSearch)phoneSearch.oninput=()=>{const term=phoneSearch.value.trim().toLowerCase();h.querySelectorAll("[data-qp]").forEach(tile=>{tile.classList.toggle("hidden",!tile.textContent.toLowerCase().includes(term))})};
+
   h.querySelectorAll("[data-qp]").forEach(b=>b.onclick=async()=>{const p=phones.find(x=>x.id===b.dataset.qp);if(!p)return;b.disabled=true;try{const price=Number(p.sell_price_usd||0);if(price<=0)throw Error("حدّد سعر بيع الهاتف بالدولار أولاً");let imei=p.units[0];if(p.units.length>1){const chosen=window.prompt("اكتب IMEI الجهاز الذي تريد بيعه: "+p.units.join(" | "));if(chosen===null){b.disabled=false;return}imei=chosen.trim();if(!p.units.includes(imei))throw Error("رقم IMEI غير موجود بالمخزون")}const result=await call("create_pos_sale_allow_balance",{p_branch_id:branchId,p_customer_name:"",p_customer_phone:"",p_items:[{product_id:p.id,description:p.name,quantity:1,unit_price_usd:price,serial_number:imei}],p_payments:[{currency:"USD",amount:price}],p_exchange_rate:rate>0?rate:1});msg("qpMsg","تم بيع "+p.name+" — "+imei+" — $"+price.toFixed(2)+" — فاتورة "+(result.invoice_no||"—"),true);quickPosDataCache=null;await quickPosPage(h)}catch(e){msg("qpMsg",e.message);b.disabled=false}});
 }
 async function salesPage(h){
