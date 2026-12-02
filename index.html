@@ -242,7 +242,7 @@ async function loadBranding(){
  try{const {data,error}=await db.from("app_branding").select("app_name,logo_data_url,store_address,store_phone").eq("singleton",true).maybeSingle();if(!error&&data){appBranding={app_name:data.app_name||"نظام نقاط البيع",logo_data_url:data.logo_data_url||null,store_address:data.store_address||"",store_phone:data.store_phone||""};applyBranding()}}catch(e){}
 }
 const $=id=>document.getElementById(id);
-let quickPosDataCache=null,quickPosCacheAt=0;let recoverySession=null;function showRecovery(session){recoverySession=session;$("appView").classList.add("hidden");$("loginView").classList.add("hidden");$("recoveryView").classList.remove("hidden");}db.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY")showRecovery(session)});$("recoveryForm").addEventListener("submit",async e=>{e.preventDefault();const p=$("newPassword").value,email=$("recoveryEmail").value.trim(),token=$("recoveryCode").value.trim();if(p.length<8){msg("recoveryMsg","كلمة المرور يجب أن تكون 8 أحرف على الأقل");return}if(p!==$("confirmPassword").value){msg("recoveryMsg","تأكيد كلمة المرور غير مطابق");return}if(token.length!==8||[...token].some(ch=>ch<"0"||ch>"9")){msg("recoveryMsg","أدخل كود التحقق المؤلف من 8 أرقام");return}const b=$("savePassword");b.disabled=true;try{let session=recoverySession;if(!session){const verified=await db.auth.verifyOtp({email,token,type:"recovery"});if(verified.error)throw verified.error;session=verified.data.session}const {data,error}=await db.auth.updateUser({password:p});if(error)throw error;msg("recoveryMsg","تم حفظ كلمة المرور بنجاح. جارٍ فتح النظام...",true);history.replaceState(null,"",location.pathname);$("recoveryView").classList.add("hidden");if(data.user)await loadContext(data.user)}catch(x){msg("recoveryMsg",x.message)}finally{b.disabled=false}});
+let quickPosDataCache=null,quickPosCacheAt=0,quickPosLoadPromise=null;let recoverySession=null;function showRecovery(session){recoverySession=session;$("appView").classList.add("hidden");$("loginView").classList.add("hidden");$("recoveryView").classList.remove("hidden");}db.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY")showRecovery(session)});$("recoveryForm").addEventListener("submit",async e=>{e.preventDefault();const p=$("newPassword").value,email=$("recoveryEmail").value.trim(),token=$("recoveryCode").value.trim();if(p.length<8){msg("recoveryMsg","كلمة المرور يجب أن تكون 8 أحرف على الأقل");return}if(p!==$("confirmPassword").value){msg("recoveryMsg","تأكيد كلمة المرور غير مطابق");return}if(token.length!==8||[...token].some(ch=>ch<"0"||ch>"9")){msg("recoveryMsg","أدخل كود التحقق المؤلف من 8 أرقام");return}const b=$("savePassword");b.disabled=true;try{let session=recoverySession;if(!session){const verified=await db.auth.verifyOtp({email,token,type:"recovery"});if(verified.error)throw verified.error;session=verified.data.session}const {data,error}=await db.auth.updateUser({password:p});if(error)throw error;msg("recoveryMsg","تم حفظ كلمة المرور بنجاح. جارٍ فتح النظام...",true);history.replaceState(null,"",location.pathname);$("recoveryView").classList.add("hidden");if(data.user)await loadContext(data.user)}catch(x){msg("recoveryMsg",x.message)}finally{b.disabled=false}});
 let user=null,profile=null,branches=[],branchId=null,perms=new Set(),products=[],users=[],page="home";
 const permissionList=[
 ["branches.manage","إدارة الفروع"],["users.manage","إدارة المستخدمين والصلاحيات"],["products.view","عرض المنتجات"],["products.manage","إدارة المنتجات والمخزون"],["sales.view","عرض المبيعات"],["sales.create","إنشاء فاتورة بيع"],["sales.manage","تعديل/إلغاء المبيعات"],["purchases.view","عرض المشتريات"],["purchases.create","تسجيل مشتريات"],["purchases.manage","إدارة المشتريات"],["returns.view","عرض المرتجعات"],["returns.create","طلب مرتجع"],["returns.approve","اعتماد المرتجعات"],["expenses.view","عرض المصاريف"],["expenses.create","تسجيل مصروف"],["expenses.review","مراجعة المصاريف"],["maintenance.view","عرض الصيانة"],["maintenance.create","تسجيل صيانة"],["maintenance.manage","إدارة الصيانة"],["topups.view","عرض التعبئة"],["topups.create","تسجيل التعبئة"],["cash.view","عرض الصندوق"],["cash.create","حركة الصندوق"],["reports.view","عرض التقارير"],["audit.view","عرض سجلّ الرقابة"],["settings.manage","تعديل الإعدادات"]
@@ -282,7 +282,7 @@ $("backLogin").onclick=()=>{$("reqForm").classList.add("hidden");$("loginForm").
 $("reqForm").addEventListener("submit",async e=>{e.preventDefault();try{const r=await fetch(SUPABASE_URL+"/functions/v1/request-account",{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY},body:JSON.stringify({full_name:$("reqName").value.trim(),username:$("reqUser").value.trim(),email:$("reqEmail").value.trim()})});const d=await r.json();if(!r.ok)throw Error(d.error);msg("reqMsg",d.message||"تم إرسال الطلب للمراجعة",true);$("reqForm").reset()}catch(x){msg("reqMsg",x.message)}});
 $("logout").onclick=async()=>{await db.auth.signOut();location.reload()};
 const pagePermissions={quickpos:["sales.create","topups.create"],sales:["sales.create"],products:["products.view","products.manage"],purchases:["purchases.view","purchases.create"],returns:["returns.view","returns.create","returns.approve"],expenses:["expenses.view","expenses.create","expenses.review"],cash:["cash.view","cash.create"],maintenance:["maintenance.view","maintenance.create","maintenance.manage"],topups:["topups.view","topups.create"],reports:["reports.view"],admin:["branches.manage","users.manage"],settings:["settings.manage"]};
-function pageAllowed(p){if(p==="audit")return can("audit.view");const required=pagePermissions[p];return !required||required.some(can)}
+function pageAllowed(p){if(p==="audit")return can("audit.view");if(p==="quickpos")return profile?.role==="employee"&&(can("sales.create")||can("topups.create"));const required=pagePermissions[p];return !required||required.some(can)}
 function syncNavigation(){document.querySelectorAll(".nav").forEach(b=>{b.classList.toggle("hidden",!pageAllowed(b.dataset.page));b.onclick=()=>renderPage(b.dataset.page)})}
 syncNavigation();
 async function renderPage(p){if(["products","purchases","returns","maintenance"].includes(p))quickPosDataCache=null;if(!pageAllowed(p)){p="home";}page=p;syncNavigation();document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===p));const names={home:"الرئيسية",quickpos:"البيع السريع",sales:"المبيعات",products:"المنتجات والمخزون",purchases:"المشتريات",returns:"المرتجعات",expenses:"المصاريف",cash:"الصندوق",maintenance:"الصيانة",topups:"التعبئة",reports:"التقارير",audit:"سجلّ الرقابة السري",admin:"الفروع والمستخدمون",settings:"الإعدادات"};$("pageTitle").textContent=names[p];const host=$("pageContent");host.innerHTML='<div class="panel">جارٍ تحميل البيانات...</div>';
@@ -360,7 +360,7 @@ async function scanBarcode(onDetected,messageId){
  }catch(e){if(active)status("صار خطأ بتحميل قارئ الباركود أو OCR. افحص اتصال الإنترنت.");}
 }
 function branchSelect(){return '<select id="branchPick">'+branches.map(b=>'<option value="'+b.id+'" '+(b.id===branchId?'selected':'')+'>'+esc(b.name)+'</option>').join("")+'</select>'}
-async function home(h){const currentBranch=branches.find(b=>b.id===branchId);const notice=currentBranch?'الفرع الحالي: '+esc(currentBranch.name)+' — يمكنك البدء بإضافة المنتجات والمخزون.':'ابدأ بإنشاء فرع، ثم أضف المنتجات والمخزون. لا توجد أسماء أو فروع جاهزة مسبقاً.';h.innerHTML='<div class="panel" style="border:2px solid var(--accent);background:linear-gradient(145deg,var(--panel2),var(--panel));"><div class="sectionhead"><h2>⚡ البيع السريع</h2><span class="tag">تشريج · هواتف · صيانة</span></div><p class="muted">بيع التشريج والهواتف مباشرة، وتسجيل طلبات الصيانة من مكان واحد.</p><button type="button" class="btn wide" id="homeQuickPos" style="font-size:18px;padding:15px">⚡ افتح البيع السريع</button></div><div class="panel"><div class="sectionhead"><h2>مرحباً '+esc(profile.full_name||profile.username)+'</h2><span class="tag">بيئة Testing</span></div><p class="muted">' +(currentBranch?'تم تحديد الفرع ويمكنك العمل عليه.':'اختر الفرع للعمل عليه. الأقسام تظهر حسب الصلاحيات الممنوحة لحسابك.')+'</p><label>الفرع الحالي</label>'+branchSelect()+'</div><div class="grid"><div class="panel"><h3>حالة الحساب</h3><p>الدور: '+esc(profile.role)+'</p><p>الفروع المتاحة: '+branches.length+'</p><p>الصلاحيات: '+(perms.has("*")?"كاملة":perms.size)+'</p></div><div class="panel"><h3>تنبيه</h3><p class="muted">'+notice+'</p></div></div>';const homeQuick=$("homeQuickPos");if(homeQuick)homeQuick.onclick=()=>document.querySelector('.nav[data-page="quickpos"]')?.click();
+async function home(h){const currentBranch=branches.find(b=>b.id===branchId);const notice=currentBranch?'الفرع الحالي: '+esc(currentBranch.name)+' — يمكنك البدء بإضافة المنتجات والمخزون.':'ابدأ بإنشاء فرع، ثم أضف المنتجات والمخزون. لا توجد أسماء أو فروع جاهزة مسبقاً.';h.innerHTML=(profile?.role==="employee"?'<div class="panel" style="border:2px solid var(--accent);background:linear-gradient(145deg,var(--panel2),var(--panel));"><div class="sectionhead"><h2>⚡ نقطة بيع الموظفين</h2><span class="tag">تشريج · هواتف</span></div><p class="muted">واجهة بيع مباشرة وسهلة.</p><button type="button" class="btn wide" id="homeQuickPos" style="font-size:18px;padding:15px">⚡ افتح نقطة البيع</button></div>':'')+'<div class="panel"><div class="sectionhead"><h2>مرحباً '+esc(profile.full_name||profile.username)+'</h2><span class="tag">بيئة Testing</span></div><p class="muted">' +(currentBranch?'تم تحديد الفرع ويمكنك العمل عليه.':'اختر الفرع للعمل عليه. الأقسام تظهر حسب الصلاحيات الممنوحة لحسابك.')+'</p><label>الفرع الحالي</label>'+branchSelect()+'</div><div class="grid"><div class="panel"><h3>حالة الحساب</h3><p>الدور: '+esc(profile.role)+'</p><p>الفروع المتاحة: '+branches.length+'</p><p>الصلاحيات: '+(perms.has("*")?"كاملة":perms.size)+'</p></div><div class="panel"><h3>تنبيه</h3><p class="muted">'+notice+'</p></div></div>';const homeQuick=$("homeQuickPos");if(homeQuick)homeQuick.onclick=()=>document.querySelector('.nav[data-page="quickpos"]')?.click();
 
  if(can("settings.manage")){
   const {data:fxPending,error:fxPendingError}=await db.from("fx_rate_change_requests").select("id,old_rate,requested_rate,requested_by,created_at").eq("status","pending").order("created_at",{ascending:false}).limit(1);
@@ -583,29 +583,35 @@ async function productPage(h){
   }catch(e){msg("pMsg",e.message)}finally{b.disabled=false}
  };
 }
+async function loadQuickPosData(canPhones,canTopups){
+ const valid=quickPosDataCache&&Date.now()-quickPosCacheAt<30000&&quickPosDataCache.branchId===branchId&&quickPosDataCache.canPhones===canPhones&&quickPosDataCache.canTopups===canTopups;
+ if(valid)return quickPosDataCache;
+ if(quickPosLoadPromise)return quickPosLoadPromise;
+ quickPosLoadPromise=(async()=>{
+  const [sr,ur,fr]=await Promise.all([
+   canPhones?db.from("branch_stock").select("quantity,product:products(id,name,tracking_type,sell_price_usd,image_url)").eq("branch_id",branchId):Promise.resolve({data:[],error:null}),
+   canPhones?db.from("product_units").select("product_id,identifier").eq("branch_id",branchId).eq("status","available"):Promise.resolve({data:[],error:null}),
+   canTopups?db.from("app_fx_rate").select("lbp_per_usd").eq("singleton",true).maybeSingle():Promise.resolve({data:null,error:null})
+  ]);
+  if(sr.error)throw sr.error;if(ur.error)throw ur.error;if(fr.error)throw fr.error;
+  const byProduct=new Map();(ur.data||[]).forEach(u=>{if(!byProduct.has(u.product_id))byProduct.set(u.product_id,[]);byProduct.get(u.product_id).push(u.identifier)});
+  const phones=(sr.data||[]).filter(x=>x.product&&x.product.tracking_type==="imei"&&(byProduct.get(x.product.id)||[]).length).map(x=>({...x.product,units:byProduct.get(x.product.id)}));
+  const data={branchId,canPhones,canTopups,phones,rate:Number(fr.data?.lbp_per_usd||0),savedCards:null};
+  quickPosDataCache=data;quickPosCacheAt=Date.now();return data;
+ })();
+ try{return await quickPosLoadPromise}finally{quickPosLoadPromise=null}
+}
 async function warmQuickPosCache(){
  const canPhones=can("sales.create"),canTopups=can("topups.create");
  if((!canPhones&&!canTopups)||!branchId)return;
- if(quickPosDataCache&&Date.now()-quickPosCacheAt<30000&&quickPosDataCache.branchId===branchId&&quickPosDataCache.canPhones===canPhones&&quickPosDataCache.canTopups===canTopups)return;
- const [sr,ur,fr,cr]=await Promise.all([canPhones?db.from("branch_stock").select("quantity,product:products(id,name,tracking_type,sell_price_usd,image_url)").eq("branch_id",branchId):Promise.resolve({data:[],error:null}),canPhones?db.from("product_units").select("product_id,identifier").eq("branch_id",branchId).eq("status","available"):Promise.resolve({data:[],error:null}),canTopups?db.from("app_fx_rate").select("lbp_per_usd").eq("singleton",true).maybeSingle():Promise.resolve({data:null,error:null}),canTopups?db.from("quick_topup_cards").select("provider,card_amount_usd,image_data_url,sell_price_lbp"):Promise.resolve({data:[],error:null})]);
- if(sr.error||ur.error||fr.error||cr.error)return;
- const byProduct=new Map();(ur.data||[]).forEach(u=>{if(!byProduct.has(u.product_id))byProduct.set(u.product_id,[]);byProduct.get(u.product_id).push(u.identifier)});
- const phones=(sr.data||[]).filter(x=>x.product&&x.product.tracking_type==="imei"&&(byProduct.get(x.product.id)||[]).length).map(x=>({...x.product,units:byProduct.get(x.product.id)}));
- quickPosDataCache={branchId,canPhones,canTopups,phones,rate:Number(fr.data?.lbp_per_usd||0),savedCards:cr.data||[]};quickPosCacheAt=Date.now();
+ try{await loadQuickPosData(canPhones,canTopups)}catch(e){}
 }
+
 async function quickPosPage(h){
- const canPhones=can("sales.create"),canTopups=can("topups.create");if(!canPhones&&!canTopups)throw Error("لا تملك صلاحية البيع السريع");if(!branchId)throw Error("اختار فرعاً أولاً");
- let quickData=quickPosDataCache;
- if(!quickData||Date.now()-quickPosCacheAt>30000||quickData.branchId!==branchId||quickData.canPhones!==canPhones||quickData.canTopups!==canTopups){
-  const [sr,ur,fr,cr]=await Promise.all([canPhones?db.from("branch_stock").select("quantity,product:products(id,name,tracking_type,sell_price_usd,image_url)").eq("branch_id",branchId):Promise.resolve({data:[],error:null}),canPhones?db.from("product_units").select("product_id,identifier").eq("branch_id",branchId).eq("status","available"):Promise.resolve({data:[],error:null}),canTopups?db.from("app_fx_rate").select("lbp_per_usd").eq("singleton",true).maybeSingle():Promise.resolve({data:null,error:null}),canTopups?db.from("quick_topup_cards").select("provider,card_amount_usd,image_data_url,sell_price_lbp"):Promise.resolve({data:[],error:null})]);
-  if(sr.error)throw sr.error;if(ur.error)throw ur.error;if(fr.error)throw fr.error;if(cr.error)throw cr.error;
-  const byProduct=new Map();(ur.data||[]).forEach(u=>{if(!byProduct.has(u.product_id))byProduct.set(u.product_id,[]);byProduct.get(u.product_id).push(u.identifier)});
-  const phones=(sr.data||[]).filter(x=>x.product&&x.product.tracking_type==="imei"&&(byProduct.get(x.product.id)||[]).length).map(x=>({...x.product,units:byProduct.get(x.product.id)}));
-  quickData={branchId,canPhones,canTopups,phones,rate:Number(fr.data?.lbp_per_usd||0),savedCards:cr.data||[]};
-  quickPosDataCache=quickData;quickPosCacheAt=Date.now();
- }
+ const canPhones=can("sales.create"),canTopups=can("topups.create");if(profile?.role!=="employee"||(!canPhones&&!canTopups))throw Error("البيع السريع مخصّص لحسابات الموظفين المخوّلة فقط");if(!branchId)throw Error("اختار فرعاً أولاً");
+ const quickData=await loadQuickPosData(canPhones,canTopups);
  const phones=quickData.phones,rate=quickData.rate;
- const cardBalances=[4.5,7.5,10,15,22.5,77];const savedCards=quickData.savedCards;
+ const cardBalances=[4.5,7.5,10,15,22.5,77];let savedCards=quickData.savedCards||[],cardsLoaded=Array.isArray(quickData.savedCards),cardsLoading=false;
  let topupCategory=null,topupProvider=null;
  const topupTiles=[];
  ["Alfa","Touch"].forEach(provider=>{
@@ -630,6 +636,11 @@ async function quickPosPage(h){
   }else{
    const back='<div class="actions" style="margin-bottom:10px"><button type="button" class="btn ghost" data-topup-back="providers">← رجوع للشركات</button></div>';
    if(topupCategory==="cards"){
+    if(!cardsLoaded){
+     submenu.innerHTML=back+'<div class="notice">جارٍ تحميل صور الكروت عند الطلب...</div>';
+     if(!cardsLoading){cardsLoading=true;db.from("quick_topup_cards").select("provider,card_amount_usd,image_data_url,sell_price_lbp").then(({data,error})=>{cardsLoading=false;if(error){msg("qtMsg",error.message);return;}savedCards=data||[];quickData.savedCards=savedCards;cardsLoaded=true;renderTopupSubmenu();}).catch(e=>{cardsLoading=false;msg("qtMsg",e.message||"تعذّر تحميل صور الكروت");});}
+     return;
+    }
     submenu.innerHTML=back+'<h3>'+topupProvider+' — الكروتي</h3><p class="muted">ارفع صورة كل كرت وحدّد سعر بيعه بالليرة. بعد الحفظ، كبسة على صورة الكرت بتسجّل البيع بالصندوق مباشرة.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px">'+cardBalances.map(v=>{
      const row=savedCards.find(x=>x.provider===topupProvider&&Number(x.card_amount_usd)===v);
      const picture=row?.image_data_url?'<img src="'+row.image_data_url+'" style="width:100%;height:160px;object-fit:contain;background:transparent;border:0;border-radius:0;padding:0">':'<div style="height:160px;display:grid;place-items:center;font-size:54px">🎟️</div>';
@@ -648,6 +659,7 @@ async function quickPosPage(h){
   submenu.querySelectorAll("[data-qt]").forEach(b=>b.onclick=async()=>{const x=topupTiles[Number(b.dataset.qt)];if(!x||b.disabled)return;b.disabled=true;try{if(rate<=0)throw Error("اعتمد سعر الصرف من الإعدادات أولاً");const result=await call("create_quick_topup_sale",{p_branch_id:branchId,p_provider:x.provider,p_category:x.category,p_amount:x.amount,p_months:x.months,p_exchange_rate:rate});msg("qtMsg","تم بيع "+x.title+" وتسجيل "+Number(result.amount_lbp||x.price).toLocaleString("en-US")+" ل.ل بالصندوق مباشرة.",true)}catch(e){msg("qtMsg",e.message)}finally{b.disabled=false}});
  };
  h.querySelectorAll("[data-topup-category]").forEach(b=>b.onclick=()=>{topupCategory=b.dataset.topupCategory;topupProvider=null;renderTopupSubmenu()});
+ const phoneSearch=$("quickPhoneSearch");if(phoneSearch)phoneSearch.oninput=()=>{const term=phoneSearch.value.trim().toLowerCase();h.querySelectorAll("[data-qp]").forEach(tile=>{tile.classList.toggle("hidden",!tile.textContent.toLowerCase().includes(term))})};
   h.querySelectorAll("[data-qp]").forEach(b=>b.onclick=async()=>{const p=phones.find(x=>x.id===b.dataset.qp);if(!p)return;b.disabled=true;try{const price=Number(p.sell_price_usd||0);if(price<=0)throw Error("حدّد سعر بيع الهاتف بالدولار أولاً");let imei=p.units[0];if(p.units.length>1){const chosen=window.prompt("اكتب IMEI الجهاز الذي تريد بيعه: "+p.units.join(" | "));if(chosen===null){b.disabled=false;return}imei=chosen.trim();if(!p.units.includes(imei))throw Error("رقم IMEI غير موجود بالمخزون")}const result=await call("create_pos_sale_allow_balance",{p_branch_id:branchId,p_customer_name:"",p_customer_phone:"",p_items:[{product_id:p.id,description:p.name,quantity:1,unit_price_usd:price,serial_number:imei}],p_payments:[{currency:"USD",amount:price}],p_exchange_rate:rate>0?rate:1});msg("qpMsg","تم بيع "+p.name+" — "+imei+" — $"+price.toFixed(2)+" — فاتورة "+(result.invoice_no||"—"),true);quickPosDataCache=null;await quickPosPage(h)}catch(e){msg("qpMsg",e.message);b.disabled=false}});
 }
 async function salesPage(h){
