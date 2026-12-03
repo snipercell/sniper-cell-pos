@@ -1,0 +1,12 @@
+{
+  "name": "Cell shop POS",
+  "short_name": "Cell shop",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#080f1c",
+  "theme_color": "#101827",
+  "icons": []
+}
