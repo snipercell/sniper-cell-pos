@@ -6,7 +6,7 @@ async function agendaPage(h){
   if(!branchId)throw Error("اختار فرعاً أولاً");
   const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
   let day=today(), ownerId=user.id, ownerName=profile?.full_name||profile?.username||"أنا";
-  let mode="full", pageData=null, signedPhotos={}, saveTimer=null, saving=false, queued=false;
+  let mode="full", pageData=null, signedPhotos={}, saveTimer=null, saving=false, queued=false, saveWaiters=[];
   const canEdit=()=>ownerId===user.id&&can("agenda.edit_own");
   const fmt=(n,c)=>c==="USD"?"$"+Number(n||0).toFixed(2):Number(n||0).toLocaleString("en-US")+" ل.ل";
   const fromLBP=n=>mode==="thousands"?(Number(n||0)/1000):Number(n||0);
@@ -87,7 +87,8 @@ async function agendaPage(h){
     };
     const save=async()=>{
       if(!canEdit())return;
-      if(saving){queued=true;return}
+      if(saveTimer){clearTimeout(saveTimer);saveTimer=null}
+      if(saving){queued=true;return await new Promise(resolve=>saveWaiters.push(resolve))}
       saving=true;
       try{
         const payload=read();
@@ -96,7 +97,11 @@ async function agendaPage(h){
         pageData={...(pageData||{}),updated_at:new Date().toISOString()};
         const status=$("agendaSaveStatus");if(status)status.textContent="✓ محفوظ تلقائياً — "+new Date().toLocaleTimeString("ar-LB");
       }catch(e){const status=$("agendaSaveStatus");if(status)status.textContent="تعذّر الحفظ: "+e.message}
-      finally{saving=false;if(queued){queued=false;save()}}
+      finally{
+        saving=false;
+        if(queued){queued=false;await save()}
+        const waiters=saveWaiters.splice(0);waiters.forEach(resolve=>resolve());
+      }
     };
     const refreshTotals=()=>{const q=read(),put=(id,text)=>{const el=$(id);if(el)el.textContent=text};put("agendaCardsTotal","مجموع الكروت: "+fmt(q.cards.reduce((n,x)=>n+Number(x.amount_lbp||0),0),"LBP"));put("agendaAccUsd","المجموع بالدولار: "+fmt(q.accessories.filter(x=>x.currency==="USD").reduce((n,x)=>n+Number(x.amount||0),0),"USD"));put("agendaAccLbp","المجموع بالليرة: "+fmt(q.accessories.filter(x=>x.currency==="LBP").reduce((n,x)=>n+Number(x.amount||0),0),"LBP"));put("agendaInUsd","USD: "+fmt(q.incoming.filter(x=>x.currency==="USD").reduce((n,x)=>n+Number(x.amount||0),0),"USD"));put("agendaInLbp","LBP: "+fmt(q.incoming.filter(x=>x.currency==="LBP").reduce((n,x)=>n+Number(x.amount||0),0),"LBP"));put("agendaOutUsd","USD: "+fmt(q.outgoing.filter(x=>x.currency==="USD").reduce((n,x)=>n+Number(x.amount||0),0),"USD"));put("agendaOutLbp","LBP: "+fmt(q.outgoing.filter(x=>x.currency==="LBP").reduce((n,x)=>n+Number(x.amount||0),0),"LBP"))};
     const schedule=()=>{refreshTotals();const status=$("agendaSaveStatus");if(status)status.textContent="جارٍ الحفظ...";if(saveTimer)clearTimeout(saveTimer);saveTimer=setTimeout(save,650)};
