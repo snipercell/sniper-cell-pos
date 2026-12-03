@@ -73,10 +73,10 @@ async function agendaPage(h){
       '<div class="agenda-panel"><h3>⬇️ OUT — صادر</h3><div id="agendaOutgoing">'+renderMoves(p.outgoing,"out")+'</div><button class="btn ghost agenda-add" id="addAgendaOut" type="button" '+disabled+'>＋ إضافة حركة صادر</button><div class="agenda-total"><span>USD: '+fmt(p.outgoing.filter(x=>x.currency==="USD").reduce((n,x)=>n+Number(x.amount||0),0),"USD")+'</span><span>LBP: '+fmt(p.outgoing.filter(x=>x.currency==="LBP").reduce((n,x)=>n+Number(x.amount||0),0),"LBP")+'</span></div></div>'+
       '<div class="agenda-panel"><h3>⚙️ طريقة إدخال الليرة للموظف</h3><label>كيف بتكتب مبالغ الليرة؟</label><select id="agendaLbpMode" '+(editable?"":"disabled")+'><option value="full" '+(mode==="full"?"selected":"")+'>بالليرة كاملة — 550000</option><option value="thousands" '+(mode==="thousands"?"selected":"")+'>بالآلاف — 550 = 550,000</option></select><p class="muted">التقارير تحفظ وتحسب المبلغ الحقيقي بالليرة، مهما كانت طريقة الإدخال.</p></div>'+
       '<div class="agenda-panel agenda-actions"><button class="btn" id="agendaSaveNow" type="button" '+disabled+'>حفظ الآن</button><span class="agenda-status" id="agendaSaveStatus">الحفظ تلقائي عند كل تعديل</span><span class="agenda-lock">'+(editable?"يمكنك تعديل أجندتك":"عرض فقط — ليس لديك صلاحية تعديل هذه الصفحة")+'</span></div></div>';
-    if($("agendaOwner"))$("agendaOwner").onchange=()=>{ownerId=$("agendaOwner").value;load().catch(e=>msg("agendaSaveStatus",e.message))};
-    $("agendaDate").onchange=()=>{day=$("agendaDate").value||today();load().catch(e=>msg("agendaSaveStatus",e.message))};
+    if($("agendaOwner"))$("agendaOwner").onchange=async()=>{await save();ownerId=$("agendaOwner").value;await load().catch(e=>msg("agendaSaveStatus",e.message))};
+    $("agendaDate").onchange=async()=>{await save();day=$("agendaDate").value||today();await load().catch(e=>msg("agendaSaveStatus",e.message))};
     $("agendaPrev").onclick=()=>moveDay(-1);$("agendaNext").onclick=()=>moveDay(1);
-    function moveDay(n){const d=new Date(day+"T12:00:00");d.setDate(d.getDate()+n);day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");load().catch(e=>msg("agendaSaveStatus",e.message))}
+    async function moveDay(n){await save();const d=new Date(day+"T12:00:00");d.setDate(d.getDate()+n);day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");await load().catch(e=>msg("agendaSaveStatus",e.message))}
     const read=()=>{
       const q=empty();
       h.querySelectorAll("[data-field]").forEach(el=>{const k=el.dataset.field;let v=el.value;if(["drawer_lbp","topup","mtc","alfa"].includes(k))q[k]=toLBP(v);else if(k==="dollars"||k==="drawer_usd")q[k]=v===""?"":Number(v);else q[k]=v});
@@ -101,7 +101,7 @@ async function agendaPage(h){
     const schedule=()=>{const status=$("agendaSaveStatus");if(status)status.textContent="جارٍ الحفظ...";if(saveTimer)clearTimeout(saveTimer);saveTimer=setTimeout(save,650)};
     if(editable){
       h.querySelectorAll("input[data-field],input[data-card-name],input[data-card-price],input[data-accessory-price],select[data-accessory-currency],input[data-move-amount],select[data-move-currency],input[data-move-note]").forEach(el=>{el.addEventListener("input",schedule);el.addEventListener("change",schedule)});
-      $("agendaLbpMode").onchange=async()=>{mode=$("agendaLbpMode").value;try{const {error}=await db.from("agenda_user_settings").upsert({user_id:user.id,lbp_entry_mode:mode,updated_at:new Date().toISOString()},{onConflict:"user_id"});if(error)throw error;await save()}catch(e){alert("تعذّر حفظ طريقة إدخال الليرة: "+e.message)}};
+      $("agendaLbpMode").onchange=async()=>{const nextMode=$("agendaLbpMode").value;try{await save();mode=nextMode;const {error}=await db.from("agenda_user_settings").upsert({user_id:user.id,lbp_entry_mode:mode,updated_at:new Date().toISOString()},{onConflict:"user_id"});if(error)throw error;await load()}catch(e){alert("تعذّر حفظ طريقة إدخال الليرة: "+e.message);await load()}};
       $("addAgendaCard").onclick=()=>{const q=read();q.cards.push({name:"",amount_lbp:0});draw(q)};
       $("addAgendaAccessory").onclick=()=>{const q=read();q.accessories.push({photo_path:"",currency:"LBP",amount:0});draw(q)};
       $("addAgendaIn").onclick=()=>{const q=read();q.incoming.push({currency:"USD",amount:0,note:""});draw(q)};
