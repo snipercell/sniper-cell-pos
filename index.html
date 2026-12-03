@@ -1346,31 +1346,7 @@ function printPOSDocument(type,format,head,items,payments=[]){
  const customer=sale?(head.customer_name||"—"):(head.supplier?.name||"—");
  const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+
  '*{box-sizing:border-box}html,body{margin:0;padding:0;color:#000;font-family:Arial,Tahoma,sans-serif}body{font-size:'+(receipt?'10px':'13px')+';background:#fff}.paper{width:100%;margin:0 auto}.brand{display:flex;align-items:center;justify-content:center;gap:10px;text-align:center;padding-bottom:'+(receipt?'7px':'16px')+';border-bottom:2px solid #000;margin-bottom:'+(receipt?'8px':'18px')+'}.logo{width:'+(receipt?'38px':'64px')+';height:'+(receipt?'38px':'64px')+';object-fit:contain;filter:grayscale(1)}.brand-name{font-size:'+(receipt?'14px':'21px')+';font-weight:800;color:#000;margin:0}.brand-contact{text-align:center;font-size:'+(receipt?'9px':'12px')+';font-weight:700;line-height:1.7;margin-top:4px;overflow-wrap:anywhere}.doc-title{text-align:center;font-size:'+(receipt?'13px':'20px')+';font-weight:800;margin:'+(receipt?'5px':'12px')+' 0;color:#000}.meta{display:grid;grid-template-columns:1fr 1fr;gap:'+(receipt?'4px':'9px')+';background:#fff;border:1px solid #000;border-radius:0;padding:'+(receipt?'7px':'12px')+';margin-bottom:'+(receipt?'8px':'16px')+'}.meta div{line-height:1.6}.meta b{color:#000}.meta .wide{grid-column:1/-1}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:inherit}th{background:#fff;color:#000;font-weight:800}th,td{padding:'+(receipt?'5px 2px':'10px 7px')+';border:1px solid #000;text-align:right;vertical-align:middle;overflow-wrap:anywhere}tbody tr:nth-child(even){background:#fff}.num{width:7%;text-align:center;color:#000}.item{width:43%}.qty{width:12%;text-align:center}.price{width:18%;direction:ltr;text-align:center}.line{width:20%;direction:ltr;text-align:left;font-weight:700}.imei{font-size:'+(receipt?'9px':'11px')+';font-weight:700;direction:ltr;text-align:right;margin-top:4px;overflow-wrap:anywhere}.total-box{margin-top:'+(receipt?'10px':'20px')+';padding:'+(receipt?'9px 6px':'16px 18px')+';border:2px solid #000;border-radius:0;text-align:center;background:#fff}.total-label{font-size:'+(receipt?'10px':'13px')+';color:#000;font-weight:700}.total-value{font-size:'+(receipt?'19px':'28px')+';font-weight:900;color:#000;direction:ltr;margin:'+(receipt?'3px':'6px')+' 0}.amount-words{font-size:'+(receipt?'10px':'15px')+';font-weight:800;color:#000;line-height:1.8}.foot{text-align:center;color:#000;margin-top:'+(receipt?'12px':'28px')+';padding-top:'+(receipt?'7px':'12px')+';border-top:1px dashed #000;font-size:'+(receipt?'12px':'16px')+'}.thanks{font-size:'+(receipt?'14px':'20px')+';font-weight:900;color:#000;margin-bottom:3px}@page{size:'+(receipt?'58mm auto':'A4')+';margin:'+(receipt?'3mm':'12mm')+'}@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}.paper{width:100%}}'+
- '</style></head><body><main class="paper"><header class="brand">'+logo+'<div><h1 class="brand-name">'+escPrint(brandName)+'</h1>'+contactHtml+'</div></header><div class="doc-title">'+title+'</div><section class="meta"><div><b>رقم الفاتورة:</b> '+escPrint(sale?(head.invoice_no||head.id):("مشتريات رقم "+(head.purchase_number||"—")))+'</div><div><b>التاريخ:</b> '+escPrint(date)+'</div><div><b>رقم فاتورة المورد:</b> '+escPrint(sale?"—":(head.invoice_no||"—"))+'</div><div class="wide"><b>'+(sale?"العميل: ":"المورد: ")+'</b>'+escPrint(customer)+'</div></section><table><thead><tr><th class="num">#</th><th class="item">الصنف</th><th class="qty">الكمية</th><th class="price">سعر الوحدة $</th><th class="line">الإجمالي $</th></tr></thead><tbody>'+rows+'</tbody></table><section class="total-box"><div class="total-label">الإجمالي بالدولار الأمريكي</div><div class="total-value">$'+total+'</div><div class="amount-words">'+escPrint(amountWords)+'</div></section><footer class="foot"><div class="thanks">شكراً لثقتكم بنا</div></footer></main>
-<style>
-#offlineStatus{position:fixed;bottom:10px;left:10px;z-index:99999;padding:7px 11px;border-radius:9px;font-size:12px;font-weight:700;background:#176b4d;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25);display:none}
-#offlineStatus.show{display:block}#offlineStatus.offline{background:#9b5a12}
-</style>
-<div id="offlineStatus" role="status" aria-live="polite"></div>
-<script>
-(function(){
- const badge=document.getElementById("offlineStatus");
- function update(){
-  if(!badge)return;
-  badge.textContent=navigator.onLine?"متصل بالإنترنت":"أوفلاين — العمليات غير المتزامنة غير متاحة بعد";
-  badge.classList.add("show");
-  badge.classList.toggle("offline",!navigator.onLine);
-  if(navigator.onLine)setTimeout(()=>badge.classList.remove("show"),2500);
- }
- window.addEventListener("online",update);
- window.addEventListener("offline",update);
- update();
- if("serviceWorker" in navigator && location.protocol==="https:"){
-  window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(err=>console.warn("Service worker registration failed",err)));
- }
-})();
-</script>
-</body></html>';
+ '</style></head><body><main class="paper"><header class="brand">'+logo+'<div><h1 class="brand-name">'+escPrint(brandName)+'</h1>'+contactHtml+'</div></header><div class="doc-title">'+title+'</div><section class="meta"><div><b>رقم الفاتورة:</b> '+escPrint(sale?(head.invoice_no||head.id):("مشتريات رقم "+(head.purchase_number||"—")))+'</div><div><b>التاريخ:</b> '+escPrint(date)+'</div><div><b>رقم فاتورة المورد:</b> '+escPrint(sale?"—":(head.invoice_no||"—"))+'</div><div class="wide"><b>'+(sale?"العميل: ":"المورد: ")+'</b>'+escPrint(customer)+'</div></section><table><thead><tr><th class="num">#</th><th class="item">الصنف</th><th class="qty">الكمية</th><th class="price">سعر الوحدة $</th><th class="line">الإجمالي $</th></tr></thead><tbody>'+rows+'</tbody></table><section class="total-box"><div class="total-label">الإجمالي بالدولار الأمريكي</div><div class="total-value">$'+total+'</div><div class="amount-words">'+escPrint(amountWords)+'</div></section><footer class="foot"><div class="thanks">شكراً لثقتكم بنا</div></footer></main></body></html>';
  win.onload=()=>setTimeout(()=>win.print(),350);
  win.document.open();win.document.write(html);win.document.close();
 }
@@ -1602,4 +1578,28 @@ loadBranding();
   applyTheme();
  });
 })();
-</script></body></html>
+</script>
+<style>
+#offlineStatus{position:fixed;bottom:10px;left:10px;z-index:99999;padding:7px 11px;border-radius:9px;font-size:12px;font-weight:700;background:#176b4d;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25);display:none}
+#offlineStatus.show{display:block}#offlineStatus.offline{background:#9b5a12}
+</style>
+<div id="offlineStatus" role="status" aria-live="polite"></div>
+<script>
+(function(){
+ const badge=document.getElementById("offlineStatus");
+ function update(){
+  if(!badge)return;
+  badge.textContent=navigator.onLine?"متصل بالإنترنت":"أوفلاين — العمليات غير المتزامنة غير متاحة بعد";
+  badge.classList.add("show");
+  badge.classList.toggle("offline",!navigator.onLine);
+  if(navigator.onLine)setTimeout(()=>badge.classList.remove("show"),2500);
+ }
+ window.addEventListener("online",update);
+ window.addEventListener("offline",update);
+ update();
+ if("serviceWorker" in navigator && location.protocol==="https:"){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(err=>console.warn("Service worker registration failed",err)));
+ }
+})();
+</script>
+</body></html>
