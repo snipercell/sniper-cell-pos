@@ -284,7 +284,7 @@ $("backLogin").onclick=()=>{$("reqForm").classList.add("hidden");$("loginForm").
 $("reqForm").addEventListener("submit",async e=>{e.preventDefault();try{const r=await fetch(SUPABASE_URL+"/functions/v1/request-account",{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY},body:JSON.stringify({full_name:$("reqName").value.trim(),username:$("reqUser").value.trim(),email:$("reqEmail").value.trim()})});const d=await r.json();if(!r.ok)throw Error(d.error);msg("reqMsg",d.message||"تم إرسال الطلب للمراجعة",true);$("reqForm").reset()}catch(x){msg("reqMsg",x.message)}});
 $("logout").onclick=async()=>{await db.auth.signOut();location.reload()};
 const pagePermissions={quickpos:["sales.create","topups.create"],sales:["sales.create"],products:["products.view","products.manage"],purchases:["purchases.view","purchases.create"],returns:["returns.view","returns.create","returns.approve"],expenses:["expenses.view","expenses.create","expenses.review"],cash:["cash.view","cash.create"],maintenance:["maintenance.view","maintenance.create","maintenance.manage"],topups:["topups.view","topups.create"],reports:["reports.view"],admin:["branches.manage","users.manage"],settings:["settings.manage"]};
-function pageAllowed(p){if(p==="audit")return can("audit.view");if(p==="quickpos")return profile?.role==="employee"&&(can("sales.create")||can("topups.create"));const required=pagePermissions[p];return !required||required.some(can)}
+function pageAllowed(p){if(p==="audit")return can("audit.view");if(p==="quickpos")return profile?.role==="employee"&&(can("sales.create")||can("topups.create")||can("maintenance.create")||can("maintenance.view")||can("maintenance.manage"));const required=pagePermissions[p];return !required||required.some(can)}
 function syncNavigation(){document.querySelectorAll(".nav").forEach(b=>{b.classList.toggle("hidden",!pageAllowed(b.dataset.page));b.onclick=()=>renderPage(b.dataset.page)})}
 syncNavigation();
 async function renderPage(p){if(["products","purchases","returns","maintenance"].includes(p))quickPosDataCache=null;if(!pageAllowed(p)){p="home";}page=p;syncNavigation();document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===p));const names={home:"الرئيسية",quickpos:"البيع السريع",sales:"المبيعات",products:"المنتجات والمخزون",purchases:"المشتريات",returns:"المرتجعات",expenses:"المصاريف",cash:"الصندوق",maintenance:"الصيانة",topups:"التعبئة",reports:"التقارير",audit:"سجلّ الرقابة السري",admin:"الفروع والمستخدمون",settings:"الإعدادات"};$("pageTitle").textContent=names[p];const host=$("pageContent");host.innerHTML='<div class="panel">جارٍ تحميل البيانات...</div>';
@@ -610,7 +610,7 @@ async function warmQuickPosCache(){
 }
 
 async function quickPosPage(h){
- const canPhones=can("sales.create"),canTopups=can("topups.create");if(profile?.role!=="employee"||(!canPhones&&!canTopups))throw Error("البيع السريع مخصّص لحسابات الموظفين المخوّلة فقط");if(!branchId)throw Error("اختار فرعاً أولاً");
+ const canPhones=can("sales.create"),canTopups=can("topups.create"),canMaintenance=can("maintenance.create")||can("maintenance.view")||can("maintenance.manage");if(profile?.role!=="employee"||(!canPhones&&!canTopups&&!canMaintenance))throw Error("البيع السريع مخصّص لحسابات الموظفين المخوّلة فقط");if(!branchId)throw Error("اختار فرعاً أولاً");
  const quickData=await loadQuickPosData(canPhones,canTopups);
  const phones=quickData.phones,rate=quickData.rate;
  const cardBalances=[4.5,7.5,10,15,22.5,77];let savedCards=quickData.savedCards||[],cardsLoaded=Array.isArray(quickData.savedCards),cardsLoading=false;
@@ -620,7 +620,7 @@ async function quickPosPage(h){
   [2,3].forEach(amount=>topupTiles.push({provider,category:"dollars",amount,months:null,price:amount*100000,title:"تعبئة $"+amount}));
   [1,3,12].forEach(months=>topupTiles.push({provider,category:"months",amount:0,months,price:months*300000,title:months===12?"سنة":months+" أشهر"}));
  });
- let html="<div class=\"panel\"><h2>⚡ نقطة بيع الموظفين</h2><p class=\"muted\">اختار الخدمة أو الهاتف، وكبسة واحدة بتسجّل البيع بالصندوق.</p></div>";
+ let html="<div class=\"panel\"><h2>⚡ نقطة بيع الموظفين</h2><p class=\"muted\">اختار الخدمة أو الهاتف، وكبسة واحدة بتسجّل البيع بالصندوق.</p></div>";if(canMaintenance){html+="<div class=\"panel\"><h2>🔧 الصيانة</h2><p class=\"muted\">استلام جهاز، متابعة التصليح، تسجيل الدفعات وتسليم الجهاز.</p><button type=\"button\" class=\"quick-tile\" data-quick-maintenance style=\"width:100%;min-height:76px;border:1px solid var(--line);border-radius:14px;background:var(--panel2);color:var(--txt);font-size:18px;font-weight:850\">🔧 فتح الصيانة</button></div>"}
  if(canTopups){
   html+="<div class=\"panel\"><h2>📲 التشريج</h2><div style=\"display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px\">";
   [["dollars","💵","دولارات"],["months","📅","أشهر"],["cards","🎟️","كروتي"]].forEach(([key,ico,label])=>{html+="<button type=\"button\" class=\"quick-tile\" data-topup-category=\""+key+"\" style=\"min-height:112px;border:1px solid var(--line);border-radius:14px;background:var(--panel2);color:var(--txt);padding:12px;font-weight:850;font-size:17px\">"+ico+"<br>"+label+"</button>"});
@@ -657,6 +657,7 @@ async function quickPosPage(h){
   submenu.querySelectorAll("[data-topup-provider]").forEach(b=>b.onclick=()=>{topupProvider=b.dataset.topupProvider;renderTopupSubmenu()});
   submenu.querySelectorAll("[data-qt]").forEach(b=>b.onclick=async()=>{const x=topupTiles[Number(b.dataset.qt)];if(!x||b.disabled)return;b.disabled=true;try{if(rate<=0)throw Error("اعتمد سعر الصرف من الإعدادات أولاً");const result=await call("create_quick_topup_sale",{p_branch_id:branchId,p_provider:x.provider,p_category:x.category,p_amount:x.amount,p_months:x.months,p_exchange_rate:rate});msg("qtMsg","تم بيع "+x.title+" وتسجيل "+Number(result.amount_lbp||x.price).toLocaleString("en-US")+" ل.ل بالصندوق مباشرة.",true)}catch(e){msg("qtMsg",e.message)}finally{b.disabled=false}});
  };
+ h.querySelectorAll("[data-quick-maintenance]").forEach(b=>b.onclick=()=>renderPage("maintenance"));
  h.querySelectorAll("[data-topup-category]").forEach(b=>b.onclick=()=>{topupCategory=b.dataset.topupCategory;topupProvider=null;renderTopupSubmenu()});
  const phoneSearch=$("quickPhoneSearch");if(phoneSearch)phoneSearch.oninput=()=>{const term=phoneSearch.value.trim().toLocaleLowerCase("ar");let shown=0;h.querySelectorAll("[data-qp]").forEach(tile=>{const match=!term||tile.textContent.toLocaleLowerCase("ar").includes(term);tile.classList.toggle("hidden",!match);if(match)shown++});let empty=$("quickPhoneNoMatch");if(!empty){empty=document.createElement("div");empty.id="quickPhoneNoMatch";empty.className="notice";phoneSearch.insertAdjacentElement("afterend",empty)}empty.textContent=term&&!shown?"ما لقيت هالموديل ضمن الهواتف المسجّلة والمتوفّرة بالمخزون.":"";empty.classList.toggle("hidden",!term||shown>0)};
 
@@ -1008,6 +1009,10 @@ async function cashPage(h){
     const {data:r,error:e}=await db.from("pos_returns").select("*,product:products(name,barcode),sale:sales!pos_returns_sale_id_fkey(invoice_no,customer_name),purchase:purchases(invoice_no,supplier:suppliers(name)),exchange_sale:sales!pos_returns_exchange_sale_id_fkey(invoice_no,total_usd)").eq("id",row.related_id).eq("branch_id",branchId).maybeSingle();
     if(e)throw e;
     if(r)fields.push(["نوع المرتجع",r.return_type==="sale"?"مرتجع مبيعات":"مرتجع مشتريات"],["الصنف",r.product?.name||"—"],["الكمية",String(r.quantity??"—")],["IMEI / Serial",r.identifier||"—"],["الفاتورة الأصلية",r.return_type==="sale"?(r.sale?.invoice_no||"—"):(r.purchase?.invoice_no||"—")],["العميل / المورد",r.return_type==="sale"?(r.sale?.customer_name||"—"):(r.purchase?.supplier?.name||"—")],["القيمة الأصلية",Number(r.refund_amount||0).toLocaleString("en-US")+" "+(r.refund_currency||"")],["المبلغ المدفوع فعلياً",r.settlement_type==="cash"?(Number(r.refund_amount||0)-Number(r.deduction_amount||0)).toLocaleString("en-US")+" "+r.refund_currency:"—"],["الحسم المحتفظ به",Number(r.deduction_amount||0).toLocaleString("en-US")+" "+(r.deduction_currency||"")],["طريقة التسوية",r.settlement_type==="exchange"?"تبديل":"استرداد نقدي"],["سبب المرتجع",r.reason||"غير محدد"]);
+   }else if(row.related_type==="maintenance_payment"&&row.related_id){
+    const {data:p,error:e}=await db.from("maintenance_payments").select("maintenance_id,amount,currency,exchange_rate,amount_usd_equivalent,paid_at,paid_by").eq("id",row.related_id).eq("branch_id",branchId).maybeSingle();
+    if(e)throw e;
+    if(p)fields.push(["نوع الحركة","دفعة صيانة"],["رقم طلب الصيانة",p.maintenance_id],["المبلغ المقبوض",Number(p.amount).toLocaleString("en-US")+" "+p.currency],["ما يعادله بالدولار","$"+Number(p.amount_usd_equivalent||0).toFixed(2)],["سعر الصرف",Number(p.exchange_rate).toLocaleString("en-US")],["تاريخ الدفعة",new Date(p.paid_at).toLocaleString("ar-LB")]);
    }else if(row.related_type==="sale_return"&&!row.related_id){fields.push(["تفاصيل المرتجع","لا يوجد رقم مرجعي مرتبط بهذا القيد القديم"])}
    cell.innerHTML='<div class="cash-ledger-detail-content"><strong>تفاصيل القيد</strong><div class="cash-ledger-detail-grid">'+fields.map(([k,v])=>'<div><small>'+esc(k)+'</small><b>'+esc(String(v??"—"))+'</b></div>').join("")+'</div></div>';
    detail.dataset.loaded="1";
@@ -1025,13 +1030,13 @@ async function cashPage(h){
  };
 }
 async function maintenancePage(h){
- const canRead=can("maintenance.view");
+ const canRead=can("maintenance.view")||can("maintenance.manage");
  if(!canRead&&!can("maintenance.create")&&!can("maintenance.manage"))throw Error("لا تملك صلاحية الصيانة");
  if(!branchId)throw Error("اختار فرعاً أولاً");
  let r=[],stock=[];
  if(canRead){
   const [orders,inventory]=await Promise.all([
-   db.from("maintenance").select("*,maintenance_parts(quantity,unit_cost_usd,line_cost_usd,product:products(name))").eq("branch_id",branchId).order("created_at",{ascending:false}).limit(100),
+   db.from("maintenance").select("*,maintenance_parts(quantity,unit_cost_usd,line_cost_usd,product:products(name)),maintenance_payments(amount,currency,exchange_rate,amount_usd_equivalent,paid_at,paid_by)").eq("branch_id",branchId).order("created_at",{ascending:false}).limit(100),
    db.from("maintenance_stock").select("quantity,average_cost_usd,product:products(id,name)").eq("branch_id",branchId).gt("quantity",0).order("updated_at",{ascending:false})
   ]);
   if(orders.error)throw orders.error;if(inventory.error)throw inventory.error;r=orders.data||[];stock=inventory.data||[];
@@ -1039,14 +1044,21 @@ async function maintenancePage(h){
   const inv=await db.from("maintenance_stock").select("quantity,average_cost_usd,product:products(id,name)").eq("branch_id",branchId).gt("quantity",0);
   if(inv.error)throw inv.error;stock=inv.data||[];
  }
+ const {data:fxData,error:fxError}=await db.from("app_fx_rate").select("lbp_per_usd").eq("singleton",true).maybeSingle();if(fxError)throw fxError;const maintenanceRate=Number(fxData?.lbp_per_usd||0);
  const statuses=[["received","تم الاستلام"],["in_progress","قيد التصليح"],["waiting_parts","بانتظار قطع"],["ready","جاهز للتسليم"],["delivered","تم التسليم"],["cancelled","ملغي"]];
  const statusLabel=value=>statuses.find(x=>x[0]===value)?.[1]||value||"—";
  const rowsHtml=r.map(x=>{
   const num=esc(String(x.maintenance_number??"—")),status=statusLabel(x.status);
   const parts=x.maintenance_parts||[],cost=parts.reduce((n,p)=>n+Number(p.line_cost_usd||0),0),price=Number(x.total_price_usd||0),profit=x.repair_only?price:price-cost;
+  const payments=x.maintenance_payments||[],paid=payments.reduce((n,p)=>n+Number(p.amount_usd_equivalent||0),0),balance=Math.max(0,price-paid);
   const partsText=x.repair_only?"أجرة تصليح فقط — بدون قطع":parts.length?parts.map(p=>esc(p.product?.name||"قطعة")+" × "+Number(p.quantity||0)).join("، "):(x.parts||"—");
-  const controls=can("maintenance.manage")?'<div class="maint-status-edit"><label>تحديث حالة الصيانة</label><div class="actions"><select data-maint-status="'+x.id+'" style="min-width:150px">'+statuses.map(st=>'<option value="'+st[0]+'" '+(st[0]===x.status?'selected':'')+'>'+st[1]+'</option>').join("")+'</select><button class="btn" type="button" data-maint-save="'+x.id+'">حفظ الحالة</button></div></div>':"";
-  return '<tr class="maint-summary-row"><td><button type="button" class="btn ghost maint-toggle" data-maint-toggle="'+x.id+'" aria-expanded="false">#'+num+'　＋</button></td><td>'+esc(x.customer_name)+'</td><td>'+esc(x.customer_phone||"—")+'</td><td><span class="tag">'+esc(status)+'</span></td><td>$'+price.toFixed(2)+'</td><td>'+new Date(x.created_at).toLocaleString("ar-LB")+'</td></tr><tr class="maint-detail-row hidden" id="maint-detail-'+x.id+'"><td colspan="6"><div class="maint-detail-content"><strong>تفاصيل طلب الصيانة رقم #'+num+'</strong><div class="maint-detail-grid"><div><small>اسم العميل</small><b>'+esc(x.customer_name)+'</b></div><div><small>رقم الهاتف</small><b>'+esc(x.customer_phone||"—")+'</b></div><div><small>الحالة</small><b>'+esc(status)+'</b></div><div><small>وصف العطل</small><b>'+esc(x.fault_description)+'</b></div><div><small>القطع المستخدمة</small><b>'+partsText+'</b></div><div><small>سعر الصيانة</small><b>$'+price.toFixed(2)+'</b></div><div><small>تكلفة القطع</small><b>$'+cost.toFixed(2)+'</b></div><div><small>الربح</small><b>$'+profit.toFixed(2)+'</b></div><div><small>تاريخ الاستلام</small><b>'+new Date(x.created_at).toLocaleString("ar-LB")+'</b></div></div>'+controls+'</div></td></tr>';
+  const paymentLabel=balance<=0.005?"مسدّد بالكامل":paid>0?"مدفوع جزئياً":"غير مدفوع";
+  const paymentHistory=payments.length?'<div class="field full"><small>سجل الدفعات</small><div class="notice">'+payments.map(p=>'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>'+Number(p.amount).toLocaleString("en-US")+' '+esc(p.currency)+'</span><small>'+new Date(p.paid_at).toLocaleString("ar-LB")+'</small></div>').join("")+'</div></div>':'';
+  const paymentControls=can("maintenance.manage")&&can("cash.create")&&balance>0.005&&x.status!=="cancelled"?'<div class="maint-status-edit"><label>تسجيل دفعة جديدة — الرصيد $'+balance.toFixed(2)+'</label><div class="formgrid"><div><label>المبلغ</label><input data-maint-pay-amount="'+x.id+'" type="number" min="0.01" step="0.01" placeholder="المبلغ"></div><div><label>العملة</label><select data-maint-pay-currency="'+x.id+'"><option value="USD">دولار</option><option value="LBP">ليرة لبنانية (بالآلاف)</option></select></div></div><button class="btn green" type="button" data-maint-pay="'+x.id+'">تسجيل الدفعة بالصندوق</button></div>':(!can("cash.create")||!can("maintenance.manage"))&&balance>0.005?'<div class="notice">لتسجيل الدفعات، يلزم الموظف صلاحيتا إدارة الصيانة وإنشاء حركة صندوق.</div>':"";
+  const deliveryControls=can("maintenance.manage")&&x.status==="ready"?'<div class="maint-status-edit"><button class="btn" type="button" data-maint-deliver="'+x.id+'">تأكيد تسليم الجهاز</button>'+(balance>0.005?'<small class="muted">تنبيه: سيبقى على الزبون $'+balance.toFixed(2)+' بعد التسليم.</small>':'<small class="muted">الحساب مسدّد بالكامل.</small>')+'</div>':"";
+  const controls=can("maintenance.manage")&&x.status!=="delivered"?'<div class="maint-status-edit"><label>تحديث حالة الصيانة</label><div class="actions"><select data-maint-status="'+x.id+'" style="min-width:150px">'+statuses.filter(st=>st[0]!=="delivered").map(st=>'<option value="'+st[0]+'" '+(st[0]===x.status?'selected':'')+'>'+st[1]+'</option>').join("")+'</select><button class="btn" type="button" data-maint-save="'+x.id+'">حفظ الحالة</button></div></div>':"";
+  const deliveredInfo=x.delivered_at?'<div><small>تاريخ التسليم</small><b>'+new Date(x.delivered_at).toLocaleString("ar-LB")+'</b></div>':"";
+  return '<tr class="maint-summary-row"><td><button type="button" class="btn ghost maint-toggle" data-maint-toggle="'+x.id+'" aria-expanded="false">#'+num+'　＋</button></td><td>'+esc(x.customer_name)+'</td><td>'+esc(x.customer_phone||"—")+'</td><td><span class="tag">'+esc(status)+'</span></td><td>$'+price.toFixed(2)+'</td><td>'+new Date(x.created_at).toLocaleString("ar-LB")+'</td></tr><tr class="maint-detail-row hidden" id="maint-detail-'+x.id+'"><td colspan="6"><div class="maint-detail-content"><strong>تفاصيل طلب الصيانة رقم #'+num+'</strong><div class="maint-detail-grid"><div><small>اسم العميل</small><b>'+esc(x.customer_name)+'</b></div><div><small>رقم الهاتف</small><b>'+esc(x.customer_phone||"—")+'</b></div><div><small>الحالة</small><b>'+esc(status)+'</b></div><div><small>وصف العطل</small><b>'+esc(x.fault_description)+'</b></div><div><small>القطع المستخدمة</small><b>'+partsText+'</b></div><div><small>سعر الصيانة</small><b>$'+price.toFixed(2)+'</b></div><div><small>المدفوع</small><b>$'+paid.toFixed(2)+'</b></div><div><small>المتبقي</small><b>$'+balance.toFixed(2)+'</b></div><div><small>حالة الدفع</small><b>'+paymentLabel+'</b></div><div><small>تكلفة القطع</small><b>$'+cost.toFixed(2)+'</b></div><div><small>الربح</small><b>$'+profit.toFixed(2)+'</b></div><div><small>تاريخ الاستلام</small><b>'+new Date(x.created_at).toLocaleString("ar-LB")+'</b></div>'+deliveredInfo+'</div>'+paymentHistory+paymentControls+deliveryControls+controls+'</div></td></tr>';
  }).join("");
  const listHtml=canRead?'<div class="panel"><details class="maintenance-history-compact"><summary style="cursor:pointer;font-weight:800"><span>طلبات الصيانة</span> <small class="muted"> — '+r.length+' طلب · اضغط للعرض</small></summary><p class="muted">اضغط على رقم الطلب لعرض التفاصيل.</p><div class="tablewrap"><table><thead><tr><th>رقم الصيانة</th><th>العميل</th><th>الهاتف</th><th>الحالة</th><th>السعر</th><th>تاريخ الاستلام</th></tr></thead><tbody>'+(rowsHtml||'<tr><td colspan="6" class="muted">ما في طلبات صيانة مسجّلة</td></tr>')+'</tbody></table></div></details></div>':'<div class="notice">لديك صلاحية تسجيل طلبات الصيانة، لكن عرض الطلبات يتطلب صلاحية «عرض الصيانة».</div>';
  const stockOptions=stock.map(x=>'<option value="'+x.product.id+'" data-cost="'+Number(x.average_cost_usd||0)+'" data-available="'+Number(x.quantity||0)+'">'+esc(x.product.name)+' — متوفر '+Number(x.quantity||0)+'</option>').join("");
@@ -1087,6 +1099,22 @@ async function maintenancePage(h){
  };
  h.querySelectorAll("[data-maint-toggle]").forEach(b=>b.onclick=()=>{const detail=$("maint-detail-"+b.dataset.maintToggle);if(!detail)return;const opening=detail.classList.contains("hidden");detail.classList.toggle("hidden");b.setAttribute("aria-expanded",String(opening));b.textContent=b.textContent.replace(opening?"＋":"−",opening?"−":"＋")});
  h.querySelectorAll("[data-maint-save]").forEach(b=>b.onclick=async()=>{const id=b.dataset.maintSave,select=h.querySelector('[data-maint-status="'+id+'"]'),status=select?.value;if(!can("maintenance.manage")||!canRead)return;b.disabled=true;try{const {error}=await db.from("maintenance").update({status,updated_at:new Date().toISOString()}).eq("id",id).eq("branch_id",branchId);if(error)throw error;await maintenancePage(h)}catch(e){alert(e.message)}finally{b.disabled=false}});
+ h.querySelectorAll("[data-maint-pay]").forEach(b=>b.onclick=async()=>{
+  const id=b.dataset.maintPay,amountInput=h.querySelector('[data-maint-pay-amount="'+id+'"]'),currencyInput=h.querySelector('[data-maint-pay-currency="'+id+'"]');
+  const entered=Number(amountInput?.value||0),currency=currencyInput?.value||"USD";
+  if(!can("maintenance.manage")||!can("cash.create"))return;
+  if(!Number.isFinite(entered)||entered<=0)return alert("أدخل مبلغ دفعة صحيح");
+  if(maintenanceRate<=0)return alert("اعتمد سعر الصرف من الإعدادات أولاً");
+  const amount=currency==="LBP"?entered*1000:entered;
+  b.disabled=true;
+  try{const {error}=await db.rpc("record_maintenance_payment",{p_branch_id:branchId,p_maintenance_id:id,p_amount:amount,p_currency:currency,p_exchange_rate:maintenanceRate});if(error)throw error;await maintenancePage(h)}catch(e){alert(e.message)}finally{b.disabled=false}
+ });
+ h.querySelectorAll("[data-maint-deliver]").forEach(b=>b.onclick=async()=>{
+  if(!can("maintenance.manage"))return;
+  if(!confirm("تأكيد أن الزبون استلم الجهاز؟ سيتم تسجيل تاريخ التسليم، وسيبقى أي رصيد غير مدفوع ظاهراً."))return;
+  b.disabled=true;
+  try{const {error}=await db.rpc("mark_maintenance_delivered",{p_branch_id:branchId,p_maintenance_id:b.dataset.maintDeliver});if(error)throw error;await maintenancePage(h)}catch(e){alert(e.message)}finally{b.disabled=false}
+ });
 }
 async function topupsPage(h){
  if(!can("topups.view")&&!can("topups.create"))throw Error("لا تملك صلاحية التعبئة");
