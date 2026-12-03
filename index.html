@@ -1010,7 +1010,7 @@ async function cashPage(h){
     if(e)throw e;
     if(r)fields.push(["نوع المرتجع",r.return_type==="sale"?"مرتجع مبيعات":"مرتجع مشتريات"],["الصنف",r.product?.name||"—"],["الكمية",String(r.quantity??"—")],["IMEI / Serial",r.identifier||"—"],["الفاتورة الأصلية",r.return_type==="sale"?(r.sale?.invoice_no||"—"):(r.purchase?.invoice_no||"—")],["العميل / المورد",r.return_type==="sale"?(r.sale?.customer_name||"—"):(r.purchase?.supplier?.name||"—")],["القيمة الأصلية",Number(r.refund_amount||0).toLocaleString("en-US")+" "+(r.refund_currency||"")],["المبلغ المدفوع فعلياً",r.settlement_type==="cash"?(Number(r.refund_amount||0)-Number(r.deduction_amount||0)).toLocaleString("en-US")+" "+r.refund_currency:"—"],["الحسم المحتفظ به",Number(r.deduction_amount||0).toLocaleString("en-US")+" "+(r.deduction_currency||"")],["طريقة التسوية",r.settlement_type==="exchange"?"تبديل":"استرداد نقدي"],["سبب المرتجع",r.reason||"غير محدد"]);
    }else if(row.related_type==="maintenance_payment"&&row.related_id){
-    const {data:p,error:e}=await db.from("maintenance_payments").select("maintenance_id,amount,currency,exchange_rate,amount_usd_equivalent,paid_at,paid_by").eq("id",row.related_id).eq("branch_id",branchId).maybeSingle();
+    const {data:p,error:e}=await db.from("maintenance_payments").select("maintenance_id,amount,currency,exchange_rate,amount_usd_equivalent,paid_at,paid_by,paid_by_name").eq("id",row.related_id).eq("branch_id",branchId).maybeSingle();
     if(e)throw e;
     if(p)fields.push(["نوع الحركة","دفعة صيانة"],["رقم طلب الصيانة",p.maintenance_id],["المبلغ المقبوض",Number(p.amount).toLocaleString("en-US")+" "+p.currency],["ما يعادله بالدولار","$"+Number(p.amount_usd_equivalent||0).toFixed(2)],["سعر الصرف",Number(p.exchange_rate).toLocaleString("en-US")],["تاريخ الدفعة",new Date(p.paid_at).toLocaleString("ar-LB")]);
    }else if(row.related_type==="sale_return"&&!row.related_id){fields.push(["تفاصيل المرتجع","لا يوجد رقم مرجعي مرتبط بهذا القيد القديم"])}
@@ -1036,7 +1036,7 @@ async function maintenancePage(h){
  let r=[],stock=[];
  if(canRead){
   const [orders,inventory]=await Promise.all([
-   db.from("maintenance").select("*,maintenance_parts(quantity,unit_cost_usd,line_cost_usd,product:products(name)),maintenance_payments(amount,currency,exchange_rate,amount_usd_equivalent,paid_at,paid_by)").eq("branch_id",branchId).order("created_at",{ascending:false}).limit(100),
+   db.from("maintenance").select("*,maintenance_parts(quantity,unit_cost_usd,line_cost_usd,product:products(name)),maintenance_payments(amount,currency,exchange_rate,amount_usd_equivalent,paid_at,paid_by,paid_by_name)").eq("branch_id",branchId).order("created_at",{ascending:false}).limit(100),
    db.from("maintenance_stock").select("quantity,average_cost_usd,product:products(id,name)").eq("branch_id",branchId).gt("quantity",0).order("updated_at",{ascending:false})
   ]);
   if(orders.error)throw orders.error;if(inventory.error)throw inventory.error;r=orders.data||[];stock=inventory.data||[];
