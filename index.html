@@ -332,8 +332,8 @@ async function syncOfflineSales(userId,branch){
   return synced;
  }catch(_){return 0}
 }
-window.addEventListener("online",async()=>{window.__cellOfflineMode=false;if(user&&branchId){await syncOfflineSales(user.id,branchId).catch(()=>{});if(page==="sales")renderPage("sales").catch(()=>{});}});
-window.addEventListener("offline",()=>{window.__cellOfflineMode=true;if(user&&branchId&&page==="sales")renderPage("sales").catch(()=>{});});
+window.addEventListener("online",async()=>{window.__cellOfflineMode=false;if(user&&branchId){const count=await syncOfflineSales(user.id,branchId).catch(()=>0);const status=$("offlineSalesStatus");if(status)status.textContent=count?"رجع الإنترنت وتمت مزامنة "+count+" عملية بيع.":"رجع الاتصال. عمليات البيع الجديدة ستُحفظ مباشرة."; }});
+window.addEventListener("offline",()=>{window.__cellOfflineMode=true;const status=$("offlineSalesStatus");if(status)status.textContent="انقطع الإنترنت. سلة البيع الحالية بقيت كما هي؛ عند الحفظ ستُخزّن الفاتورة على هذا الجهاز وتنتظر المزامنة.";});
 
 async function loadContext(u){
  user=u;
@@ -351,7 +351,7 @@ async function loadContext(u){
   branches=perms.has("*")||perms.has("branches.manage")?(allb||[]):(allb||[]).filter(b=>ids.has(b.id));
   branchId=branches[0]?.id||null;
   window.__cellOfflineMode=false;
-  await saveOfflineAppContext(u.id,p,branches,Array.from(perms),branchId);
+  await saveOfflineAppContext(u.id,p,branches,Array.from(perms),branchId).catch(()=>{});
  }catch(error){
   if(!isOfflineNetworkError(error))throw error;
   const cached=await readOfflineAppContext(u.id);
@@ -800,7 +800,7 @@ async function salesPage(h){
    ]);
    if(stockRes.error)throw stockRes.error;if(fxRes.error)throw fxRes.error;if(unitRes.error)throw unitRes.error;
    st=stockRes.data||[];fx=fxRes.data;units=unitRes.data||[];
-   await saveOfflineSalesSnapshot(user.id,branchId,st,fx,units);
+   await saveOfflineSalesSnapshot(user.id,branchId,st,fx,units).catch(()=>{});
    window.__cellOfflineMode=false;
    const syncedCount=await syncOfflineSales(user.id,branchId);
    if(syncedCount){const refreshed=await readOfflineSalesSnapshot(user.id,branchId);if(refreshed){st=refreshed.stock||st;units=refreshed.units||units;}}
@@ -811,7 +811,8 @@ async function salesPage(h){
  }else{
   await useCachedSalesSnapshot();
  }
- const pendingOfflineSales=await listOfflineSales(user.id,branchId);
+ let pendingOfflineSales=[];
+ try{pendingOfflineSales=await listOfflineSales(user.id,branchId);}catch(queueError){if(!navigator.onLine||window.__cellOfflineMode)throw queueError;}
  const reservedByProduct=new Map();
  pendingOfflineSales.forEach(q=>{(q.items||[]).forEach(it=>{if(it.product_id)reservedByProduct.set(it.product_id,(reservedByProduct.get(it.product_id)||0)+Number(it.quantity||0));});});
  const unitCounts=new Map();(units||[]).forEach(u=>unitCounts.set(u.product_id,(unitCounts.get(u.product_id)||0)+1));
