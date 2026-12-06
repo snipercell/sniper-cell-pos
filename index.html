@@ -297,6 +297,21 @@ function isOfflineNetworkError(error){
  const m=String(error&&error.message||error||"").toLowerCase();
  return /fetch|network|timeout|load failed|offline|connection|abort|failed to send/.test(m);
 }
+async function applySyncedSaleToLocalSnapshot(row){
+ try{
+  const snapshot=await readOfflineSalesSnapshot(row.user_id,row.branch_id);if(!snapshot)return;
+  for(const item of row.items||[]){
+   if(!item.product_id)continue;
+   const stockRow=(snapshot.stock||[]).find(x=>x.product&&x.product.id===item.product_id);
+   const tracking=stockRow?.product?.tracking_type;
+   if(["imei","serial"].includes(tracking)){
+    const serial=String(item.serial_number||"").trim().toLowerCase();
+    if(serial)snapshot.units=(snapshot.units||[]).filter(u=>!(u.product_id===item.product_id&&String(u.identifier||"").trim().toLowerCase()===serial));
+   }else if(stockRow){stockRow.quantity=Math.max(0,Number(stockRow.quantity||0)-Number(item.quantity||0));}
+  }
+  await offlineSalesRequest("snapshots","put",snapshot);
+ }catch(_){}
+}
 async function syncOfflineSales(userId,branch){
  if(!navigator.onLine||!userId||!branch||!db)return 0;
  try{
@@ -305,9 +320,9 @@ async function syncOfflineSales(userId,branch){
   for(const row of rows){
    if(row.status!=="pending")continue;
    try{
-    const result=await call("create_pos_sale_allow_balance_offline",{p_client_request_id:row.id,p_branch_id:row.branch_id,p_customer_name:row.customer_name,p_customer_phone:row.customer_phone,p_items:row.items,p_payments:row.payments,p_exchange_rate:row.exchange_rate});
+    await call("create_pos_sale_allow_balance_offline",{p_client_request_id:row.id,p_branch_id:row.branch_id,p_customer_name:row.customer_name,p_customer_phone:row.customer_phone,p_items:row.items,p_payments:row.payments,p_exchange_rate:row.exchange_rate});
+    await applySyncedSaleToLocalSnapshot(row);
     await deleteOfflineSale(row.id);synced++;
-    row.server_result=result;
    }catch(error){
     const network=isOfflineNetworkError(error)||!navigator.onLine;
     await putOfflineSale({...row,status:network?"pending":"needs_review",last_error:String(error&&error.message||error),last_attempt_at:Date.now()});
@@ -317,7 +332,8 @@ async function syncOfflineSales(userId,branch){
   return synced;
  }catch(_){return 0}
 }
-window.addEventListener("online",()=>{window.__cellOfflineMode=false;if(user&&branchId)syncOfflineSales(user.id,branchId).catch(()=>{});});
+window.addEventListener("online",async()=>{window.__cellOfflineMode=false;if(user&&branchId){await syncOfflineSales(user.id,branchId).catch(()=>{});if(page==="sales")renderPage("sales").catch(()=>{});}});
+window.addEventListener("offline",()=>{window.__cellOfflineMode=true;if(user&&branchId&&page==="sales")renderPage("sales").catch(()=>{});});
 
 async function loadContext(u){
  user=u;
@@ -346,7 +362,7 @@ async function loadContext(u){
  }
  $("who").textContent=(p.full_name||p.username)+" · "+(p.role||"employee")+(loadedFromCache?" · أوفلاين":"");
  $("branchSlot").innerHTML=branches.length>1?'<select id="topBranchPick" aria-label="الفرع الحالي" style="width:auto;max-width:190px;padding:8px">'+branches.map(b=>'<option value="'+b.id+'" '+(b.id===branchId?'selected':'')+'>'+esc(b.name)+'</option>').join("")+'</select>':"";
- if($("topBranchPick"))$("topBranchPick").onchange=e=>{branchId=e.target.value;renderPage(page||"home")};
+ if($("topBranchPick"))$("topBranchPick").onchange=e=>{branchId=e.target.value;saveOfflineAppContext(user.id,profile,branches,Array.from(perms),branchId).catch(()=>{});renderPage(page||"home")};
  $("loginView").classList.add("hidden");$("appView").classList.remove("hidden");
  if(loadedFromCache){if(branchId&&can("sales.create"))await renderPage("sales");else throw Error("للبيع أوفلاين يلزم حساب لديه صلاحية المبيعات وفرع محفوظ.");}
  else if(branchId){await renderPage("home")}else{await renderPage((can("branches.manage")||can("users.manage"))?"admin":"home")}
@@ -786,7 +802,8 @@ async function salesPage(h){
    st=stockRes.data||[];fx=fxRes.data;units=unitRes.data||[];
    await saveOfflineSalesSnapshot(user.id,branchId,st,fx,units);
    window.__cellOfflineMode=false;
-   await syncOfflineSales(user.id,branchId);
+   const syncedCount=await syncOfflineSales(user.id,branchId);
+   if(syncedCount){const refreshed=await readOfflineSalesSnapshot(user.id,branchId);if(refreshed){st=refreshed.stock||st;units=refreshed.units||units;}}
   }catch(loadError){
    if(!isOfflineNetworkError(loadError))throw loadError;
    await useCachedSalesSnapshot();window.__cellOfflineMode=true;
