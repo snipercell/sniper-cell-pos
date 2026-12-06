@@ -1,5 +1,5 @@
 /* Cell shop offline app-shell cache. POS transactions remain online-only. */
-const CACHE_VERSION = "cell-shop-shell-v2";
+const CACHE_VERSION = "cell-shop-shell-v3";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest"];
 const CDN_ASSETS = [
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.js"
