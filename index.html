@@ -769,21 +769,30 @@ async function salesPage(h){
  if(!can("sales.create"))throw Error("لا تملك صلاحية إنشاء المبيعات");
  if(!branchId)throw Error("أنشئ فرعاً أولاً");
  let st=[],fx=null,units=[];
- if(navigator.onLine){
-  const [stockRes,fxRes,unitRes]=await Promise.all([
-   db.from("branch_stock").select("quantity,product:products(id,name,barcode,tracking_type,sell_price_usd,image_url)").eq("branch_id",branchId),
-   db.from("app_fx_rate").select("lbp_per_usd").eq("singleton",true).maybeSingle(),
-   db.from("product_units").select("product_id,identifier,identifier_type").eq("branch_id",branchId).eq("status","available")
-  ]);
-  if(stockRes.error)throw stockRes.error;if(fxRes.error)throw fxRes.error;if(unitRes.error)throw unitRes.error;
-  st=stockRes.data||[];fx=fxRes.data;units=unitRes.data||[];
-  await saveOfflineSalesSnapshot(user.id,branchId,st,fx,units);
-  await syncOfflineSales(user.id,branchId);
- }else{
+ const useCachedSalesSnapshot=async()=>{
   const snapshot=await readOfflineSalesSnapshot(user.id,branchId);
   if(!snapshot)throw Error("ما في نسخة مخزّنة للمخزون. افتح صفحة المبيعات والإنترنت شغّال مرة واحدة قبل البيع أوفلاين.");
   if(Date.now()-Number(snapshot.saved_at||0)>24*60*60*1000)throw Error("بيانات المخزون المخزّنة أقدم من 24 ساعة. اتصل بالإنترنت وحدّث المخزون قبل البيع.");
   st=snapshot.stock||[];fx=snapshot.fx||null;units=snapshot.units||[];
+ };
+ if(navigator.onLine&&!window.__cellOfflineMode){
+  try{
+   const [stockRes,fxRes,unitRes]=await Promise.all([
+    db.from("branch_stock").select("quantity,product:products(id,name,barcode,tracking_type,sell_price_usd,image_url)").eq("branch_id",branchId),
+    db.from("app_fx_rate").select("lbp_per_usd").eq("singleton",true).maybeSingle(),
+    db.from("product_units").select("product_id,identifier,identifier_type").eq("branch_id",branchId).eq("status","available")
+   ]);
+   if(stockRes.error)throw stockRes.error;if(fxRes.error)throw fxRes.error;if(unitRes.error)throw unitRes.error;
+   st=stockRes.data||[];fx=fxRes.data;units=unitRes.data||[];
+   await saveOfflineSalesSnapshot(user.id,branchId,st,fx,units);
+   window.__cellOfflineMode=false;
+   await syncOfflineSales(user.id,branchId);
+  }catch(loadError){
+   if(!isOfflineNetworkError(loadError))throw loadError;
+   await useCachedSalesSnapshot();window.__cellOfflineMode=true;
+  }
+ }else{
+  await useCachedSalesSnapshot();
  }
  const pendingOfflineSales=await listOfflineSales(user.id,branchId);
  const reservedByProduct=new Map();
