@@ -788,7 +788,7 @@ async function quickPosPage(h){
      const p=original.product,price=Number(p.sell_price_usd||0),result=await call("create_pos_sale_allow_balance",{p_branch_id:branchId,p_customer_name:"",p_customer_phone:"",p_items:[{product_id:p.id,description:p.name,quantity:1,unit_price_usd:price,serial_number:original.imei}],p_payments:[{currency:"USD",amount:price}],p_exchange_rate:rate>0?rate:1});
      msg("quickConfirmMsg","تم بيع "+p.name+" — "+original.imei+" — فاتورة "+(result.invoice_no||"—"),true);quickPosDataCache=null;
     }
-    pendingSale=null;await new Promise(resolve=>setTimeout(resolve,700));await quickPosPage(h);
+    confirm.textContent="تم تسجيل البيع ✓";confirm.disabled=true;
    }catch(e){confirm.disabled=false;msg("quickConfirmMsg",e.message||"تعذّر تسجيل البيع")}
   };
  };
