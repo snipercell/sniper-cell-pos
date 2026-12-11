@@ -753,7 +753,7 @@ async function quickPosPage(h){
      if(!cardsLoading){cardsLoading=true;db.from("quick_topup_cards").select("provider,card_amount_usd,image_data_url,sell_price_lbp").then(({data,error})=>{cardsLoading=false;if(error){msg("qtMsg",error.message);return;}savedCards=data||[];quickData.savedCards=savedCards;cardsLoaded=true;renderTopupSubmenu();}).catch(e=>{cardsLoading=false;msg("qtMsg",e.message||"تعذّر تحميل صور الكروت");});}
      return;
     }
-     submenu.innerHTML=back+'<h3>'+topupProvider+' — '+(topupCategory==="dollars"?"الدولارات":"الأشهر")+'</h3><div class="quick-icon-grid">'+options.map(x=>'<button type="button" class="quick-icon-tile" data-qt="'+topupTiles.indexOf(x)+'"><span class="quick-icon">'+(topupCategory==="dollars"?"💵":"🗓️")+'</span><b>'+esc(x.title)+'</b><small>'+x.price.toLocaleString("en-US")+' ل.ل</small></button>').join("")+'</div>';
+     submenu.innerHTML=back+'<h3>'+topupProvider+' — الكروتي</h3><p class="muted">ارفع صورة كل كرت وحدّد سعر بيعه بالليرة. بعد الحفظ، كبسة على صورة الكرت بتسجّل البيع بالصندوق مباشرة.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px">'+cardBalances.map(v=>{
      const row=savedCards.find(x=>x.provider===topupProvider&&Number(x.card_amount_usd)===v);
      const picture=row?.image_data_url?'<img src="'+row.image_data_url+'" style="width:100%;height:160px;object-fit:contain;background:transparent;border:0;border-radius:0;padding:0">':'<div style="height:160px;display:grid;place-items:center;font-size:54px">🎟️</div>';
      const shownPrice=row?.sell_price_lbp?Number(row.sell_price_lbp).toLocaleString("en-US")+" ل.ل":"غير مجهّز";
@@ -761,7 +761,7 @@ async function quickPosPage(h){
     }).join("")+'</div>';
    }else{
     const options=topupTiles.filter(x=>x.provider===topupProvider&&x.category===topupCategory);
-    submenu.innerHTML=back+'<h3>'+topupProvider+' — '+(topupCategory==="dollars"?"دولارات":"أشهر")+'</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px">'+options.map(x=>'<button type="button" class="quick-tile" data-qt="'+topupTiles.indexOf(x)+'" style="min-height:112px;border:1px solid var(--line);border-radius:14px;background:var(--panel2);color:var(--txt);padding:12px;font-weight:850">📲<br>'+esc(x.title)+'<br>'+x.price.toLocaleString("en-US")+' ل.ل</button>').join("")+'</div>';
+     submenu.innerHTML=back+'<h3>'+topupProvider+' — '+(topupCategory==="dollars"?"الدولارات":"الأشهر")+'</h3><div class="quick-icon-grid">'+options.map(x=>'<button type="button" class="quick-icon-tile" data-qt="'+topupTiles.indexOf(x)+'"><span class="quick-icon">'+(topupCategory==="dollars"?"💵":"🗓️")+'</span><b>'+esc(x.title)+'</b><small>'+x.price.toLocaleString("en-US")+' ل.ل</small></button>').join("")+'</div>';
    }
   }
   submenu.querySelectorAll("[data-card-sell]").forEach(b=>b.onclick=async()=>{const amount=Number(b.dataset.cardSell),row=savedCards.find(x=>x.provider===topupProvider&&Number(x.card_amount_usd)===amount);if(!row?.image_data_url||Number(row.sell_price_lbp)<=0){msg("qtMsg","هيدا الكرت بعده بحاجة لصورة وسعر");return}b.disabled=true;try{const {data,error}=await db.rpc("create_quick_topup_card_sale",{p_branch_id:branchId,p_provider:topupProvider,p_amount:amount});if(error)throw error;msg("qtMsg","تم بيع كرت $"+amount+" وتسجيل "+Number(data.amount_lbp).toLocaleString("en-US")+" ل.ل بالصندوق مباشرة.",true)}catch(e){msg("qtMsg",e.message)}finally{b.disabled=false}});
