@@ -722,59 +722,77 @@ async function warmQuickPosCache(){
 }
 
 async function quickPosPage(h){
- const canPhones=can("sales.create"),canTopups=can("topups.create"),canMaintenance=can("maintenance.create")||can("maintenance.view")||can("maintenance.manage");if(profile?.role!=="employee"||(!canPhones&&!canTopups&&!canMaintenance))throw Error("البيع السريع مخصّص لحسابات الموظفين المخوّلة فقط");if(!branchId)throw Error("اختار فرعاً أولاً");
- const quickData=await loadQuickPosData(canPhones,canTopups);
- const phones=quickData.phones,rate=quickData.rate;
- const cardBalances=[4.5,7.5,10,15,22.5,77];let savedCards=quickData.savedCards||[],cardsLoaded=Array.isArray(quickData.savedCards),cardsLoading=false;
- let topupCategory=null,topupProvider=null;
+ const canPhones=can("sales.create"),canTopups=can("topups.create"),canMaintenance=can("maintenance.create")||can("maintenance.view")||can("maintenance.manage");
+ if(profile?.role!=="employee"||(!canPhones&&!canTopups&&!canMaintenance))throw Error("البيع السريع مخصّص لحسابات الموظفين المخوّلة فقط");
+ if(!branchId)throw Error("اختار فرعاً أولاً");
+ const quickData=await loadQuickPosData(canPhones,canTopups),phones=quickData.phones,rate=quickData.rate;
+ const cardBalances=[4.5,7.5,10,15,22.5,77];
+ let savedCards=quickData.savedCards||[],cardsLoaded=Array.isArray(quickData.savedCards),cardsLoading=false;
+ let activeTab=canTopups?"topups":canPhones?"phones":"maintenance",topupCategory="dollars",topupProvider="Alfa",pendingSale=null;
  const topupTiles=[];
  ["Alfa","Touch"].forEach(provider=>{
   [2,3].forEach(amount=>topupTiles.push({provider,category:"dollars",amount,months:null,price:amount*100000,title:"تعبئة $"+amount}));
   [1,3,12].forEach(months=>topupTiles.push({provider,category:"months",amount:0,months,price:months*300000,title:months===12?"سنة":months+" أشهر"}));
  });
- let html="<div class=\"panel\"><h2>⚡ نقطة بيع الموظفين</h2><p class=\"muted\">اختار الخدمة أو الهاتف، وكل خدمة صارت كبطاقة بأيقونة واضحة.</p></div>";if(canMaintenance){html+="<div class=\"panel\"><h2>🔧 الصيانة</h2><p class=\"muted\">استلام جهاز، متابعة التصليح، تسجيل الدفعات وتسليم الجهاز.</p><button type=\"button\" class=\"quick-tile\" data-quick-maintenance style=\"width:100%;min-height:76px;border:1px solid var(--line);border-radius:14px;background:var(--panel2);color:var(--txt);font-size:18px;font-weight:850\">🔧 فتح الصيانة</button></div>"}
- if(canTopups){
-   html+="<div class=\"panel\"><h2>📲 التشريج</h2><div class=\"quick-icon-grid\">";
-  [["dollars","💵","الدولارات","بيع وتعبئة الرصيد"],["months","📅","الأشهر","الباقات الشهرية"],["cards","🎟️","الكروت","بطاقات الشحن المصوّرة"]].forEach(([key,ico,label,sub])=>{html+="<button type=\"button\" class=\"quick-icon-tile\" data-topup-category=\""+key+"\"><span class=\"quick-icon\">"+ico+"</span><b>"+label+"</b><small>"+sub+"</small></button>"});
-  html+="</div><div id=\"topupSubmenu\" style=\"margin-top:14px\"></div><div id=\"qtMsg\" class=\"msg\"></div></div>";
- }if(canPhones){html+="<div class=\"panel\"><h2>📱 الهواتف — دولار</h2><input id=\"quickPhoneSearch\" type=\"search\" placeholder=\"ابحث عن موديل الهاتف...\" style=\"width:100%;box-sizing:border-box;margin:8px 0 14px;padding:13px;border-radius:12px\"><div style=\"display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px\">";if(phones.length){phones.forEach(p=>{html+="<button class=\"quick-tile\" data-qp=\""+esc(p.id)+"\" style=\"min-height:140px;border:1px solid var(--line);border-radius:14px;background:var(--panel2);color:var(--txt);padding:10px;font-weight:800\">"+(p.image_url?"<img src=\""+esc(p.image_url)+"\" style=\"width:100%;height:85px;object-fit:contain;background:white;border-radius:8px\">":"📱<br>")+esc(p.name)+"<br>$"+Number(p.sell_price_usd||0).toFixed(2)+"<small>"+p.units.length+" متوفر</small></button>"})}else{html+="<div class=\"notice\">ما في هواتف متوفرة. أضف الهاتف كصنف مع تتبّع IMEI.</div>"}html+="</div><div id=\"qpMsg\" class=\"msg\"></div></div>"}
- h.innerHTML=html;
- const submenu=$("topupSubmenu");
- const renderTopupSubmenu=()=>{
-  if(!submenu)return;
-  if(!topupCategory){submenu.innerHTML="";return}
-  if(!topupProvider){
-    submenu.innerHTML='<div class="actions" style="margin-bottom:10px"><button type="button" class="btn ghost" data-topup-back="categories">← رجوع للأقسام</button></div><h3 style="margin:8px 0 12px">'+({dollars:"الدولارات",months:"الأشهر",cards:"الكروتي"}[topupCategory])+' — اختار الشركة</h3><div class="quick-icon-grid quick-provider-grid"><button type="button" class="quick-icon-tile" data-topup-provider="Alfa"><span class="quick-icon">🔴</span><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Logo_text_Alfa_Telecom_(Lebanon).png" alt="Alfa"><b>ألفا</b><small>Alfa</small></button><button type="button" class="quick-icon-tile" data-topup-provider="Touch"><span class="quick-icon">🟣</span><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Logo_wordmark_Touch_(Lebanon).png" alt="Touch"><b>تاتش</b><small>Touch</small></button></div>';
+ const money=n=>Number(n||0).toLocaleString("en-US");
+ const tabs=[];
+ if(canTopups)tabs.push(["topups","📲","التشريج"]);
+ if(canPhones)tabs.push(["phones","📱","الهواتف"]);
+ if(canMaintenance)tabs.push(["maintenance","🔧","الصيانة"]);
+ const tabHtml=()=>'<div class="quick-icon-grid quick-main-tabs">'+tabs.map(([key,ico,label])=>'<button type="button" class="quick-icon-tile '+(activeTab===key?'is-active':'')+'" data-main-tab="'+key+'"><span class="quick-icon">'+ico+'</span><b>'+label+'</b></button>').join("")+'</div>';
+ const pendingHtml=()=>pendingSale?'<div class="panel quick-confirm-panel"><h3>مراجعة البيع</h3><div class="notice"><b>'+esc(pendingSale.title)+'</b><div class="muted">'+esc(pendingSale.detail||"")+'</div><strong style="display:block;margin-top:8px;font-size:22px">'+esc(pendingSale.total)+'</strong></div><div class="actions"><button type="button" class="btn" id="confirmQuickSale">تأكيد البيع وتسجيله بالصندوق</button><button type="button" class="btn ghost" id="cancelQuickSale">إلغاء</button></div><div id="quickConfirmMsg" class="msg"></div></div>':'';
+ const render=()=>{
+  let body="";
+  if(activeTab==="topups"){
+   body='<div class="panel"><h2>📲 التشريج</h2><div class="quick-icon-grid">'+[["dollars","💵","الدولارات"],["months","📅","الأشهر"],["cards","🎟️","الكروت"]].map(([k,i,l])=>'<button type="button" class="quick-icon-tile '+(topupCategory===k?'is-active':'')+'" data-topup-category="'+k+'"><span class="quick-icon">'+i+'</span><b>'+l+'</b></button>').join("")+'</div><div class="quick-provider-row"><button type="button" class="quick-provider-choice '+(topupProvider==="Alfa"?'is-active':'')+'" data-provider="Alfa">🔴 ألفا</button><button type="button" class="quick-provider-choice '+(topupProvider==="Touch"?'is-active':'')+'" data-provider="Touch">🟣 تاتش</button></div><div id="quickChoices"></div><div id="qtMsg" class="msg"></div></div>';
+  }else if(activeTab==="phones"){
+   body='<div class="panel"><h2>📱 الهواتف — دولار</h2><input id="quickPhoneSearch" type="search" placeholder="ابحث عن موديل الهاتف..." style="width:100%;box-sizing:border-box;margin:8px 0 14px;padding:13px;border-radius:12px"><div class="quick-icon-grid quick-phone-grid">'+(phones.length?phones.map(p=>'<button type="button" class="quick-icon-tile" data-qp="'+esc(p.id)+'"><span class="quick-icon">📱</span><b>'+esc(p.name)+'</b><small>$'+Number(p.sell_price_usd||0).toFixed(2)+' · '+p.units.length+' متوفر</small></button>').join(""):'<div class="notice">ما في هواتف متوفرة. أضف الهاتف كصنف مع تتبّع IMEI.</div>')+'</div><div id="quickPhoneNoMatch" class="notice hidden"></div><div id="qpMsg" class="msg"></div></div>';
   }else{
-   const back='<div class="actions" style="margin-bottom:10px"><button type="button" class="btn ghost" data-topup-back="providers">← رجوع للشركات</button></div>';
+   body='<div class="panel"><h2>🔧 الصيانة</h2><p class="muted">فتح طلبات الصيانة ومتابعة الدفعات وتسليم الأجهزة.</p><button type="button" class="btn" id="openQuickMaintenance" style="width:100%;min-height:64px;font-size:18px">فتح الصيانة</button></div>';
+  }
+  h.innerHTML='<div class="panel"><h2>⚡ نقطة بيع الموظفين</h2><p class="muted">اختار القسم، حدّد الخدمة، راجع المبلغ، وبعدها أكّد البيع.</p>'+tabHtml()+'</div>'+body+pendingHtml();
+  h.querySelectorAll("[data-main-tab]").forEach(b=>b.onclick=()=>{activeTab=b.dataset.mainTab;pendingSale=null;render()});
+  const choices=$("quickChoices");
+  if(choices){
    if(topupCategory==="cards"){
     if(!cardsLoaded){
-     submenu.innerHTML=back+'<div class="notice">جارٍ تجهيز أيقونات الكروت...</div>';
-     if(!cardsLoading){cardsLoading=true;db.from("quick_topup_cards").select("provider,card_amount_usd,sell_price_lbp").then(({data,error})=>{cardsLoading=false;if(error){msg("qtMsg",error.message);return;}savedCards=data||[];quickData.savedCards=savedCards;cardsLoaded=true;renderTopupSubmenu();}).catch(e=>{cardsLoading=false;msg("qtMsg",e.message||"تعذّر تحميل صور الكروت");});}
-     return;
+     choices.innerHTML='<div class="notice">جارٍ تحميل أسعار الكروت...</div>';
+     if(!cardsLoading){cardsLoading=true;db.from("quick_topup_cards").select("provider,card_amount_usd,sell_price_lbp").then(({data,error})=>{cardsLoading=false;if(error){msg("qtMsg",error.message);return;}savedCards=data||[];quickData.savedCards=savedCards;cardsLoaded=true;render();}).catch(e=>{cardsLoading=false;msg("qtMsg",e.message||"تعذّر تحميل الكروت");});}
+    }else{
+     choices.innerHTML='<h3>'+topupProvider+' — اختار قيمة الكرت</h3><div class="recharge-card-grid">'+cardBalances.map(v=>{const row=savedCards.find(x=>x.provider===topupProvider&&Number(x.card_amount_usd)===v),price=Number(row?.sell_price_lbp||0),mark=topupProvider==="Alfa"?"A":"T";return '<button type="button" class="recharge-card-tile" data-pick-card="'+v+'" '+(price<=0?'disabled':'')+'><span class="recharge-card-art"><span class="recharge-card-brand">'+mark+'</span><span class="recharge-card-chip">▦</span><b>$ '+v+'</b><small>'+topupProvider+'</small></span><span class="recharge-card-price">'+(price>0?money(price)+" ل.ل":"السعر غير محدد")+'</span></button>'}).join("")+'</div>';
     }
-      submenu.innerHTML=back+'<h3>'+topupProvider+' — الكروتي</h3><p class="muted">اختار قيمة الكرت. الأيقونات خفيفة وما بتحمّل صور.</p><div class="recharge-card-grid">'+cardBalances.map(v=>{
-
-      const row=savedCards.find(x=>x.provider===topupProvider&&Number(x.card_amount_usd)===v);
-      const shownPrice=row?.sell_price_lbp?Number(row.sell_price_lbp).toLocaleString("en-US")+" ل.ل":"السعر غير محدد";
-      const providerMark=topupProvider==="Alfa"?"A":"T";
-      return '<button type="button" class="recharge-card-tile" data-card-sell="'+v+'"><span class="recharge-card-art"><span class="recharge-card-brand">'+providerMark+'</span><span class="recharge-card-chip">▦</span><b>$ '+v+'</b><small>'+topupProvider+'</small></span><span class="recharge-card-price">'+shownPrice+'</span></button>';
-     }).join("")+'</div>';
    }else{
     const options=topupTiles.filter(x=>x.provider===topupProvider&&x.category===topupCategory);
-     submenu.innerHTML=back+'<h3>'+topupProvider+' — '+(topupCategory==="dollars"?"الدولارات":"الأشهر")+'</h3><div class="quick-icon-grid">'+options.map(x=>'<button type="button" class="quick-icon-tile" data-qt="'+topupTiles.indexOf(x)+'"><span class="quick-icon">'+(topupCategory==="dollars"?"💵":"🗓️")+'</span><b>'+esc(x.title)+'</b><small>'+x.price.toLocaleString("en-US")+' ل.ل</small></button>').join("")+'</div>';
+    choices.innerHTML='<h3>'+topupProvider+' — '+(topupCategory==="dollars"?"الدولارات":"الأشهر")+'</h3><div class="quick-icon-grid">'+options.map(x=>'<button type="button" class="quick-icon-tile" data-pick-topup="'+topupTiles.indexOf(x)+'"><span class="quick-icon">'+(topupCategory==="dollars"?"💵":"🗓️")+'</span><b>'+esc(x.title)+'</b><small>'+money(x.price)+' ل.ل</small></button>').join("")+'</div>';
    }
+   choices.querySelectorAll("[data-pick-card]").forEach(b=>b.onclick=()=>{const amount=Number(b.dataset.pickCard),row=savedCards.find(x=>x.provider===topupProvider&&Number(x.card_amount_usd)===amount);if(!row||Number(row.sell_price_lbp)<=0)return;pendingSale={kind:"card",provider:topupProvider,amount,title:"كرت "+topupProvider+" $"+amount,detail:"بطاقة شحن",total:money(row.sell_price_lbp)+" ل.ل"};render()});
+   choices.querySelectorAll("[data-pick-topup]").forEach(b=>b.onclick=()=>{const x=topupTiles[Number(b.dataset.pickTopup)];if(!x)return;pendingSale={kind:"topup",item:x,title:x.provider+" — "+x.title,detail:"خدمة تشريج",total:money(x.price)+" ل.ل"};render()});
   }
-   submenu.querySelectorAll("[data-card-sell]").forEach(b=>b.onclick=async()=>{const amount=Number(b.dataset.cardSell),row=savedCards.find(x=>x.provider===topupProvider&&Number(x.card_amount_usd)===amount);if(!row||Number(row.sell_price_lbp)<=0){msg("qtMsg","حدّد سعر بيع هالكرت من إدارة التعبئة أولاً");return}b.disabled=true;try{const {data,error}=await db.rpc("create_quick_topup_card_sale",{p_branch_id:branchId,p_provider:topupProvider,p_amount:amount});if(error)throw error;msg("qtMsg","تم بيع كرت $"+amount+" وتسجيل "+Number(data.amount_lbp).toLocaleString("en-US")+" ل.ل بالصندوق مباشرة.",true)}catch(e){msg("qtMsg",e.message)}finally{b.disabled=false}});
-  submenu.querySelectorAll("[data-topup-back]").forEach(b=>b.onclick=()=>{if(b.dataset.topupBack==="categories"){topupCategory=null;topupProvider=null}else topupProvider=null;renderTopupSubmenu()});
-  submenu.querySelectorAll("[data-topup-provider]").forEach(b=>b.onclick=()=>{topupProvider=b.dataset.topupProvider;renderTopupSubmenu()});
-  submenu.querySelectorAll("[data-qt]").forEach(b=>b.onclick=async()=>{const x=topupTiles[Number(b.dataset.qt)];if(!x||b.disabled)return;b.disabled=true;try{if(rate<=0)throw Error("اعتمد سعر الصرف من الإعدادات أولاً");const result=await call("create_quick_topup_sale",{p_branch_id:branchId,p_provider:x.provider,p_category:x.category,p_amount:x.amount,p_months:x.months,p_exchange_rate:rate});msg("qtMsg","تم بيع "+x.title+" وتسجيل "+Number(result.amount_lbp||x.price).toLocaleString("en-US")+" ل.ل بالصندوق مباشرة.",true)}catch(e){msg("qtMsg",e.message)}finally{b.disabled=false}});
+  h.querySelectorAll("[data-topup-category]").forEach(b=>b.onclick=()=>{topupCategory=b.dataset.topupCategory;pendingSale=null;render()});
+  h.querySelectorAll("[data-provider]").forEach(b=>b.onclick=()=>{topupProvider=b.dataset.provider;pendingSale=null;render()});
+  const search=$("quickPhoneSearch");if(search)search.oninput=()=>{const term=search.value.trim().toLocaleLowerCase("ar");let shown=0;h.querySelectorAll("[data-qp]").forEach(tile=>{const match=!term||tile.textContent.toLocaleLowerCase("ar").includes(term);tile.classList.toggle("hidden",!match);if(match)shown++});const empty=$("quickPhoneNoMatch");if(empty){empty.textContent=term&&!shown?"ما لقيت هالموديل ضمن الهواتف المسجّلة والمتوفّرة بالمخزون.":"";empty.classList.toggle("hidden",!term||shown>0)}};
+  h.querySelectorAll("[data-qp]").forEach(b=>b.onclick=()=>{const p=phones.find(x=>x.id===b.dataset.qp);if(!p)return;const price=Number(p.sell_price_usd||0);if(price<=0){msg("qpMsg","حدّد سعر بيع الهاتف بالدولار أولاً");return}let imei=p.units[0];if(p.units.length>1){const chosen=window.prompt("اكتب IMEI الجهاز الذي تريد بيعه: "+p.units.join(" | "));if(chosen===null)return;imei=chosen.trim();if(!p.units.includes(imei)){msg("qpMsg","رقم IMEI غير موجود بالمخزون");return}}pendingSale={kind:"phone",product:p,imei,title:p.name,detail:"IMEI: "+imei,total:"$"+price.toFixed(2)};render()});
+  const maintenance=$("openQuickMaintenance");if(maintenance)maintenance.onclick=()=>renderPage("maintenance");
+  const cancel=$("cancelQuickSale");if(cancel)cancel.onclick=()=>{pendingSale=null;render()};
+  const confirm=$("confirmQuickSale");if(confirm)confirm.onclick=async()=>{
+   if(!pendingSale||confirm.disabled)return;confirm.disabled=true;const original=pendingSale;
+   try{
+    if(original.kind==="card"){
+     const {data,error}=await db.rpc("create_quick_topup_card_sale",{p_branch_id:branchId,p_provider:original.provider,p_amount:original.amount});if(error)throw error;
+     msg("quickConfirmMsg","تم بيع الكرت وتسجيل "+money(data.amount_lbp)+" ل.ل بالصندوق مباشرة.",true);
+    }else if(original.kind==="topup"){
+     if(rate<=0)throw Error("اعتمد سعر الصرف من الإعدادات أولاً");
+     const x=original.item,result=await call("create_quick_topup_sale",{p_branch_id:branchId,p_provider:x.provider,p_category:x.category,p_amount:x.amount,p_months:x.months,p_exchange_rate:rate});
+     msg("quickConfirmMsg","تم البيع وتسجيل "+money(result.amount_lbp||x.price)+" ل.ل بالصندوق مباشرة.",true);
+    }else if(original.kind==="phone"){
+     const p=original.product,price=Number(p.sell_price_usd||0),result=await call("create_pos_sale_allow_balance",{p_branch_id:branchId,p_customer_name:"",p_customer_phone:"",p_items:[{product_id:p.id,description:p.name,quantity:1,unit_price_usd:price,serial_number:original.imei}],p_payments:[{currency:"USD",amount:price}],p_exchange_rate:rate>0?rate:1});
+     msg("quickConfirmMsg","تم بيع "+p.name+" — "+original.imei+" — فاتورة "+(result.invoice_no||"—"),true);quickPosDataCache=null;
+    }
+    pendingSale=null;await new Promise(resolve=>setTimeout(resolve,700));await quickPosPage(h);
+   }catch(e){confirm.disabled=false;msg("quickConfirmMsg",e.message||"تعذّر تسجيل البيع")}
+  };
  };
- h.querySelectorAll("[data-quick-maintenance]").forEach(b=>b.onclick=()=>renderPage("maintenance"));
- h.querySelectorAll("[data-topup-category]").forEach(b=>b.onclick=()=>{topupCategory=b.dataset.topupCategory;topupProvider=null;renderTopupSubmenu()});
- const phoneSearch=$("quickPhoneSearch");if(phoneSearch)phoneSearch.oninput=()=>{const term=phoneSearch.value.trim().toLocaleLowerCase("ar");let shown=0;h.querySelectorAll("[data-qp]").forEach(tile=>{const match=!term||tile.textContent.toLocaleLowerCase("ar").includes(term);tile.classList.toggle("hidden",!match);if(match)shown++});let empty=$("quickPhoneNoMatch");if(!empty){empty=document.createElement("div");empty.id="quickPhoneNoMatch";empty.className="notice";phoneSearch.insertAdjacentElement("afterend",empty)}empty.textContent=term&&!shown?"ما لقيت هالموديل ضمن الهواتف المسجّلة والمتوفّرة بالمخزون.":"";empty.classList.toggle("hidden",!term||shown>0)};
-
-  h.querySelectorAll("[data-qp]").forEach(b=>b.onclick=async()=>{const p=phones.find(x=>x.id===b.dataset.qp);if(!p)return;b.disabled=true;try{const price=Number(p.sell_price_usd||0);if(price<=0)throw Error("حدّد سعر بيع الهاتف بالدولار أولاً");let imei=p.units[0];if(p.units.length>1){const chosen=window.prompt("اكتب IMEI الجهاز الذي تريد بيعه: "+p.units.join(" | "));if(chosen===null){b.disabled=false;return}imei=chosen.trim();if(!p.units.includes(imei))throw Error("رقم IMEI غير موجود بالمخزون")}const result=await call("create_pos_sale_allow_balance",{p_branch_id:branchId,p_customer_name:"",p_customer_phone:"",p_items:[{product_id:p.id,description:p.name,quantity:1,unit_price_usd:price,serial_number:imei}],p_payments:[{currency:"USD",amount:price}],p_exchange_rate:rate>0?rate:1});msg("qpMsg","تم بيع "+p.name+" — "+imei+" — $"+price.toFixed(2)+" — فاتورة "+(result.invoice_no||"—"),true);quickPosDataCache=null;await quickPosPage(h)}catch(e){msg("qpMsg",e.message);b.disabled=false}});
+ render();
 }
 async function salesPage(h){
  if(!can("sales.create"))throw Error("لا تملك صلاحية إنشاء المبيعات");
