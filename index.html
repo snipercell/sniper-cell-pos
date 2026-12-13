@@ -1813,6 +1813,77 @@ loadBranding();
 .quick-confirm-panel{border:1px solid var(--blue);margin-top:14px}
 .quick-confirm-panel .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
 .quick-confirm-panel .actions button{flex:1;min-width:130px}
+
+/* Cell shop responsive refresh — presentation only; business logic untouched */
+*,*::before,*::after{box-sizing:border-box}
+html{width:100%;min-width:320px;overflow-x:hidden;scroll-behavior:smooth}
+body{width:100%;min-width:320px;max-width:100%;overflow-x:hidden}
+img,svg,video,canvas{max-width:100%;height:auto}
+button,input,select,textarea{font:inherit;max-width:100%}
+button,.btn,.nav,[role="button"]{min-height:44px;touch-action:manipulation}
+input,select,textarea{min-height:44px;min-width:0}
+.layout{min-height:100dvh;min-width:0}
+.layout>*{min-width:0}
+main{min-width:0;max-width:1600px}
+.panel,.card,.sectionhead,.grid,.formgrid,.field,.actions,.top,.topright,.tablewrap{min-width:0}
+.panel{overflow-wrap:anywhere}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tablewrap{max-width:100%;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.tablewrap table{width:100%}
+.actions>*{max-width:100%}
+input,select,textarea{width:100%}
+.nav{flex:0 0 auto;white-space:normal;justify-content:flex-start}
+#offlineStatus{max-width:calc(100vw - 24px);overflow-wrap:anywhere}
+@media(min-width:1101px){
+ .layout{grid-template-columns:235px minmax(0,1fr)}
+ .side{position:sticky;top:0;height:100dvh;overflow-y:auto;align-self:start}
+ main{padding:clamp(22px,2.2vw,36px)}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:681px) and (max-width:1100px){
+ .layout{grid-template-columns:190px minmax(0,1fr)}
+ .side{position:sticky;top:0;height:100dvh;overflow-y:auto;align-self:start;padding:14px 9px}
+ .nav{padding:10px 9px;font-size:13px}
+ main{padding:18px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .panel{padding:15px}
+}
+@media(max-width:850px){
+ .layout{display:flex;flex-direction:column}
+ .side{position:sticky;top:0;z-index:30;width:100%;max-width:100%;height:auto;flex-direction:row;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:thin;padding:7px max(8px,env(safe-area-inset-right)) 7px max(8px,env(safe-area-inset-left));background:var(--panel,#111f33)}
+ .side .brand,.sidefoot{display:none}
+ .nav{flex:0 0 auto;width:auto;min-height:44px;padding:10px 12px;font-size:13px}
+ main{width:100%;max-width:none;margin:0;padding:clamp(12px,2.5vw,20px);padding-bottom:max(20px,env(safe-area-inset-bottom))}
+}
+@media(max-width:680px){
+ .grid{grid-template-columns:minmax(0,1fr)}
+ .formgrid{grid-template-columns:minmax(0,1fr)}
+ .field.full{grid-column:auto}
+ .panel{padding:14px;border-radius:14px;margin-bottom:12px}
+ .title{font-size:clamp(19px,5vw,23px);line-height:1.35}
+ .top{align-items:stretch;flex-direction:column;gap:10px;margin-bottom:14px}
+ .topright{width:100%;display:flex;flex-wrap:wrap;gap:8px}
+ .topright>*{flex:1 1 auto}
+ .sectionhead{align-items:flex-start;flex-wrap:wrap}
+ .sectionhead h2{font-size:16px}
+ .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .actions>*{width:100%;min-width:0}
+ .tablewrap{border-radius:10px}
+ th,td{padding:9px 8px;font-size:12px}
+}
+@media(max-width:390px){
+ main{padding:10px}
+ .panel{padding:11px}
+ .nav{padding:9px 10px;font-size:12px}
+ .actions{grid-template-columns:minmax(0,1fr)}
+ .title{font-size:19px}
+}
+@media(prefers-reduced-motion:reduce){
+ html{scroll-behavior:auto}
+ *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
 </style>
 <div id="offlineStatus" role="status" aria-live="polite"></div>
 <script>
