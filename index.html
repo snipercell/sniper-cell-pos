@@ -1820,7 +1820,7 @@ loadBranding();
  const badge=document.getElementById("offlineStatus");
  function update(){
   if(!badge)return;
-  badge.textContent=navigator.onLine?"متصل بالإنترنت":"أوفلاين — البيع والتشريج وتسجيل الدفعات غير متاحين بلا إنترنت";
+  badge.textContent=navigator.onLine?"متصل بالإنترنت":"أوفلاين — بيع المخزون محفوظ على الجهاز؛ التشريج والدفعات غير متاحة بلا إنترنت";
   badge.classList.add("show");
   badge.classList.toggle("offline",!navigator.onLine);
   if(navigator.onLine)setTimeout(()=>badge.classList.remove("show"),2500);
