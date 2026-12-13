@@ -849,7 +849,7 @@ async function salesPage(h){
   if(error)throw error;saleHistoryRows=data||[];renderSaleHistory();
  };
  $("saleInvoiceSearch").addEventListener("input",renderSaleHistory);
- await loadSaleHistory();
+ try{await loadSaleHistory();}catch(historyError){if(!isOfflineNetworkError(historyError))throw historyError;saleHistoryRows=[];renderSaleHistory();}
  const updatePaymentSummary=(includeDraft=true)=>{
   const rate=Number(fx?.lbp_per_usd||0),usd=Math.max(0,Number($("payUsd").value)||0),lbp=Math.max(0,Number($("payLbp").value)||0)*1000,el=$("paymentSummary");
   if(!el)return;
