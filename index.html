@@ -919,7 +919,15 @@ async function salesPage(h){
     const accepted=window.confirm("تنبيه: بعد الدفع، بقي على الزبون "+"$"+due.toFixed(2)+" (حوالي "+dueLbp+" ل.ل.).\n\nهل تريد حفظ الفاتورة وتسجيل المبلغ المتبقي على الزبون؟\n\nموافق = حفظ وإتمام البيع\nإلغاء = الرجوع من دون حفظ");
     if(!accepted)return;
    }
-   const payments=[];if(usd>0)payments.push({currency:"USD",amount:usd});if(lbp>0)payments.push({currency:"LBP",amount:lbp});
+   // Record only the invoice value as received cash; overpayment/change is deducted automatically.
+   let netUsd=usd,netLbp=lbp;
+   if(change>0.000001){
+    const changeLbp=Math.min(netLbp,Math.round(change*rate));
+    netLbp=Math.max(0,netLbp-changeLbp);
+    const remainingChangeUsd=Math.max(0,change-changeLbp/rate);
+    netUsd=Math.max(0,Number((netUsd-remainingChangeUsd).toFixed(2)));
+   }
+   const payments=[];if(netUsd>0.000001)payments.push({currency:"USD",amount:netUsd});if(netLbp>0.000001)payments.push({currency:"LBP",amount:netLbp});
    const requestId=newOfflineSaleId();const saleEntry={id:requestId,user_id:user.id,branch_id:branchId,customer_name:$("sCustomer").value.trim(),customer_phone:$("sPhone").value.trim(),items:JSON.parse(JSON.stringify(cart)),payments:payments,exchange_rate:rate,created_at:Date.now(),status:"pending"};
    if(!navigator.onLine){await putOfflineSale(saleEntry);const localRef="OFF-"+new Date().toISOString().replace(/[-:TZ.]/g,"").slice(0,14)+"-"+requestId.slice(0,6).toUpperCase();msg("sMsg","تم حفظ البيع على الجهاز. رقم مؤقّت "+localRef+" — الفاتورة الرسمية بتصدر بعد رجوع الإنترنت والمزامنة. الإجمالي "+String.fromCharCode(36)+total.toFixed(2),true);await salesPage(h);return;}
    let result;try{result=await call("create_pos_sale_allow_balance_offline",{p_client_request_id:requestId,p_branch_id:branchId,p_customer_name:saleEntry.customer_name,p_customer_phone:saleEntry.customer_phone,p_items:saleEntry.items,p_payments:payments,p_exchange_rate:rate});}catch(saveError){if(!isOfflineNetworkError(saveError))throw saveError;await putOfflineSale(saleEntry);msg("sMsg","انقطع الاتصال أثناء الحفظ. حفظت العملية محلياً بالمرجع "+requestId.slice(0,8)+" وستتم مزامنتها تلقائياً. لا تعِد البيع.",true);await salesPage(h);return;}
