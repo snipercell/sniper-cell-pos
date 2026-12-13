@@ -732,7 +732,15 @@ async function quickPosPage(h){
  let openingRow=null,openingRecorder="";
  const loadOpening=async()=>{const {data,error}=await db.rpc("get_daily_cash_opening",{p_branch_id:branchId,p_register_date:today});if(error)throw error;openingRow=data||null;openingRecorder="";if(openingRow?.created_by){if(openingRow.created_by===user.id)openingRecorder=profile?.full_name||profile?.username||"الموظف الحالي";else{const pr=await db.from("profiles").select("full_name,username").eq("id",openingRow.created_by).maybeSingle();if(!pr.error)openingRecorder=pr.data?.full_name||pr.data?.username||"";}}};
  let openingLoadError="";if(canTopups||canPhones){try{await loadOpening()}catch(e){openingLoadError=e.message||"تعذّر تحميل افتتاح الجرور"}}
- const openingPanel=()=>!canTopups&&!canPhones?"":'<div class="panel"><div class="sectionhead"><h2>💰 افتتاح جرور اليوم</h2><span class="tag">'+(openingRow?"تم التسجيل":"بانتظار التسجيل")+'</span></div>'+(openingLoadError?'<div class="msg">'+esc(openingLoadError)+'</div>':openingRow?'<div class="grid"><div><div class="muted">افتتاح الصندوق بالدولار</div><h3>
+ const openingPanel=()=>{
+  if(!canTopups&&!canPhones)return "";
+  const money=(value,currency)=>currency==="usd"?"$"+Number(value||0).toFixed(2):Number(value||0).toLocaleString("en-US")+" ل.ل";
+  let body="";
+  if(openingLoadError)body='<div class="msg">'+esc(openingLoadError)+'</div>';
+  else if(!openingRow)body='<div class="notice">ما تسجّل افتتاح الجرور لهيدا اليوم بعد.</div>';
+  else body='<div class="grid"><div><div class="muted">الصندوق بالدولار</div><h3>'+money(openingRow.opening_usd,"usd")+'</h3></div><div><div class="muted">الصندوق بالليرة</div><h3>'+money(openingRow.opening_lbp,"lbp")+'</h3></div><div><div class="muted">رصيد التوب أب بالدولار</div><h3>'+money(openingRow.opening_topup_usd,"usd")+'</h3></div><div><div class="muted">رصيد التوب أب بالليرة</div><h3>'+money(openingRow.opening_topup_lbp,"lbp")+'</h3></div></div>'+(openingRecorder?'<div class="muted">سجّله: '+esc(openingRecorder)+'</div>':'');
+  return '<div class="panel"><div class="sectionhead"><h2>💰 افتتاح جرور اليوم</h2><span class="tag">'+(openingRow?"تم التسجيل":"بانتظار التسجيل")+'</span></div>'+body+'</div>';
+ };
  const cardBalances=[4.5,7.5,10,15,22.5,77];
  let savedCards=quickData.savedCards||[],cardsLoaded=Array.isArray(quickData.savedCards),cardsLoading=false;
  let activeTab=canTopups?"topups":canPhones?"phones":"maintenance",topupCategory="dollars",topupProvider="Alfa",pendingSale=null;
