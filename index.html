@@ -389,7 +389,7 @@ async function renderPage(p){if(["products","purchases","returns","maintenance"]
  try{if(p==="home"){await home(host);warmQuickPosCache().catch(()=>{})}else if(p==="quickpos")await quickPosPage(host);else if(p==="admin")await admin(host);else if(p==="products")await productPage(host);else if(p==="sales")await salesPage(host);else if(p==="expenses")await expensesPage(host);else if(p==="cash")await cashPage(host);else if(p==="maintenance")await maintenancePage(host);else if(p==="topups")await topupsPage(host);else if(p==="purchases")await purchasesPage(host);else if(p==="returns")await returnsPage(host);else if(p==="reports")await reportsPage(host);else if(p==="audit")await auditPage(host);else if(p==="settings")await settingsPage(host)}catch(e){host.innerHTML='<div class="panel notice">'+esc(e.message)+'</div>'}}
 function normalizeScannedImei(value){
  const raw=String(value||"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
- const groups=raw.match(/(?:\d[\s:.-]*){15,30}/g)||[],valid=new Set();
+ const groups=raw.match(/(?:\d[\s:.\-]*){15,30}/g)||[],valid=new Set();
  for(const group of groups){const digits=group.replace(/\D/g,"");for(let i=0;i<=digits.length-15;i++){const candidate=digits.slice(i,i+15);let sum=0;for(let j=0;j<15;j++){let n=Number(candidate[14-j]);if(j%2===1){n*=2;if(n>9)n-=9}sum+=n}if(sum%10===0)valid.add(candidate)}}
  return valid.size===1?[...valid][0]:"";
 }
