@@ -411,8 +411,28 @@ async function scanBarcode(onDetected,messageId,validateValue=null){
  };
  const readEid=async source=>{
   if(ocrBusy||!active)return false;ocrBusy=true;
-  try{status("عم نقرأ رقم EID المكتوب...");const worker=await getOCR();if(!active)return false;const result=await worker.recognize(source);const text=result?.data?.text||"";const eid=validateValue?normalizeScannedImei(text):extractEid(text);if(eid){found(eid);return true}return false}
-  catch(e){if(active)status("ما قدرنا نقرأ النص. قرّب الرقم وخليه واضح ومضاء.");return false}
+  try{
+   status("عم نجهّز صورة الرقم لقراءة IMEI...");
+   const worker=await getOCR();if(!active)return false;
+   if(validateValue&&worker.setParameters)await worker.setParameters({tessedit_char_whitelist:"0123456789",tessedit_pageseg_mode:"11",preserve_interword_spaces:"1"});
+   let input=source;
+   if(validateValue){
+    const sw=source.videoWidth||source.naturalWidth||source.width||0,sh=source.videoHeight||source.naturalHeight||source.height||0;
+    if(sw>0&&sh>0){
+     const crop=document.createElement("canvas"),ctx=crop.getContext("2d");
+     const sx=Math.round(sw*.04),sy=Math.round(sh*.12),cw=Math.max(1,Math.round(sw*.92)),ch=Math.max(1,Math.round(sh*.76));
+     crop.width=Math.min(2400,cw*2);crop.height=Math.min(1600,ch*2);
+     if(ctx){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.filter="grayscale(1) contrast(1.65) brightness(1.12)";ctx.drawImage(source,sx,sy,cw,ch,0,0,crop.width,crop.height);input=crop;}
+    }
+   }
+   status("عم نقرأ رقم IMEI من الصورة... ثبّت الجهاز وخلي الكتابة واضحة.");
+   const result=await worker.recognize(input);if(!active)return false;
+   const text=result?.data?.text||"";
+   const imei=validateValue?normalizeScannedImei(text):extractEid(text);
+   if(imei){found(imei);return true}
+   status("ما التقطنا رقم IMEI بعد. وجّه الكتابة بوسط الصورة وقرّب الكاميرا شوي.");
+   return false;
+  }catch(e){if(active)status("تعذّرت قراءة IMEI. تأكّد من وضوح الرقم والإنترنت ثم حاول مجدداً.");return false}
   finally{ocrBusy=false}
  };
  try{
