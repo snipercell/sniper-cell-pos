@@ -819,7 +819,8 @@ async function quickPosPage(h){
   }else{
    body='<div class="panel"><h2>🔧 الصيانة</h2><p class="muted">فتح طلبات الصيانة ومتابعة الدفعات وتسليم الأجهزة.</p><button type="button" class="btn" id="openQuickMaintenance" style="width:100%;min-height:64px;font-size:18px">فتح الصيانة</button></div>';
   }
-  h.innerHTML=openingPanel()+'<div class="panel"><h2>⚡ نقطة بيع الموظفين</h2><p class="muted">اختار القسم، حدّد الخدمة، راجع المبلغ، وبعدها أكّد البيع.</p>'+tabHtml()+'</div>'+body+pendingHtml();
+  const needsOpening=!openingRow||!openingRow.opening_alfa_expiry||!openingRow.opening_touch_expiry;
+  h.innerHTML=needsOpening?openingPanel():openingPanel()+'<div class="panel"><h2>⚡ نقطة بيع الموظفين</h2><p class="muted">اختار القسم، حدّد الخدمة، راجع المبلغ، وبعدها أكّد البيع.</p>'+tabHtml()+'</div>'+body+pendingHtml();
 
   const welcomeOk=$("staffWelcomeOk");if(welcomeOk)welcomeOk.onclick=()=>{welcomeAccepted=true;render()};
   const saveOpening=$("saveStaffOpening");if(saveOpening)saveOpening.onclick=async()=>{const btn=saveOpening;btn.disabled=true;try{
