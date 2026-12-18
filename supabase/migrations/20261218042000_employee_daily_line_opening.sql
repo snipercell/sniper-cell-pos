@@ -109,6 +109,19 @@ begin
   end if;
 end $$;
 
+
+insert into public.quick_topup_costs(provider,service_key,cost_lbp,sell_price_lbp)
+select p.provider,p.service_key,0,p.sell_price_lbp
+from (values
+ ('Alfa','dollars:2',200000::numeric),('Alfa','dollars:3',300000::numeric),
+ ('Alfa','months:1',300000::numeric),('Alfa','months:3',900000::numeric),('Alfa','months:12',3600000::numeric),
+ ('Touch','dollars:2',200000::numeric),('Touch','dollars:3',300000::numeric),
+ ('Touch','months:1',300000::numeric),('Touch','months:3',900000::numeric),('Touch','months:12',3600000::numeric)
+) as p(provider,service_key,sell_price_lbp)
+on conflict(provider,service_key) do update
+set sell_price_lbp=coalesce(public.quick_topup_costs.sell_price_lbp,excluded.sell_price_lbp),
+    updated_at=now();
+
 create or replace function public.save_quick_topup_price(
   p_provider text,
   p_service_key text,
