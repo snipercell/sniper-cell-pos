@@ -177,7 +177,7 @@ begin
 end;
 $function$;
 
-create or replace function public.create_quick_topup_sale(
+create or replace function public.create_quick_topup_sale_with_saved_price(
  p_branch_id uuid,p_provider text,p_category text,p_amount numeric,p_months integer,p_exchange_rate numeric
 ) returns jsonb
 language plpgsql
@@ -217,3 +217,5 @@ revoke all on function public.save_quick_topup_price(text,text,numeric) from pub
 revoke all on function public.get_quick_topup_prices() from public;
 grant execute on function public.save_quick_topup_price(text,text,numeric) to authenticated;
 grant execute on function public.get_quick_topup_prices() to authenticated;
+revoke all on function public.create_quick_topup_sale_with_saved_price(uuid,text,text,numeric,integer,numeric) from public;
+grant execute on function public.create_quick_topup_sale_with_saved_price(uuid,text,text,numeric,integer,numeric) to authenticated;
