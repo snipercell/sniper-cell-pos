@@ -758,14 +758,21 @@ async function quickPosPage(h){
  let openingRow=null,openingRecorder="";
  const loadOpening=async()=>{const {data,error}=await db.rpc("get_daily_cash_opening",{p_branch_id:branchId,p_register_date:today});if(error)throw error;openingRow=data||null;openingRecorder="";if(openingRow?.created_by){if(openingRow.created_by===user.id)openingRecorder=profile?.full_name||profile?.username||"الموظف الحالي";else{const pr=await db.from("profiles").select("full_name,username").eq("id",openingRow.created_by).maybeSingle();if(!pr.error)openingRecorder=pr.data?.full_name||pr.data?.username||"";}}};
  let openingLoadError="";if(canTopups||canPhones){try{await loadOpening()}catch(e){openingLoadError=e.message||"تعذّر تحميل افتتاح الجرور"}}
+ let welcomeAccepted=false;
  const openingPanel=()=>{
   if(!canTopups&&!canPhones)return "";
   const money=(value,currency)=>currency==="usd"?"$"+Number(value||0).toFixed(2):Number(value||0).toLocaleString("en-US")+" ل.ل";
-  let body="";
-  if(openingLoadError)body='<div class="msg">'+esc(openingLoadError)+'</div>';
-  else if(!openingRow)body='<div class="notice">ما تسجّل افتتاح الجرور لهيدا اليوم بعد.</div>';
-  else body='<div class="grid"><div><div class="muted">الصندوق بالدولار</div><h3>'+money(openingRow.opening_usd,"usd")+'</h3></div><div><div class="muted">الصندوق بالليرة</div><h3>'+money(openingRow.opening_lbp,"lbp")+'</h3></div><div><div class="muted">رصيد التوب أب بالدولار</div><h3>'+money(openingRow.opening_topup_usd,"usd")+'</h3></div><div><div class="muted">رصيد التوب أب بالليرة</div><h3>'+money(openingRow.opening_topup_lbp,"lbp")+'</h3></div></div>'+(openingRecorder?'<div class="muted">سجّله: '+esc(openingRecorder)+'</div>':'');
-  return '<div class="panel"><div class="sectionhead"><h2>💰 افتتاح جرور اليوم</h2><span class="tag">'+(openingRow?"تم التسجيل":"بانتظار التسجيل")+'</span></div>'+body+'</div>';
+  const needsLineOpening=!openingRow||!openingRow.opening_alfa_expiry||!openingRow.opening_touch_expiry;
+  if(!openingRow&&!welcomeAccepted)return '<div class="panel staff-welcome"><div style="font-size:42px;text-align:center">☀️</div><h2 style="text-align:center;font-size:28px">صباح الخير</h2><p style="text-align:center;font-size:18px;margin:18px 0 24px">الفاتحة على نية التيسير والبركة</p><button type="button" class="btn green" id="staffWelcomeOk" style="width:100%;min-height:54px;font-size:18px">موافق</button></div>';
+  if(needsLineOpening){
+   const legacy=!!openingRow;
+   const intro=legacy?"افتتاح اليوم مسجّل. كمّل أرصدة خطوط المحل وتواريخ الصلاحية حتى تفتح شاشة العمل.":"سجّل أرصدة افتتاح اليوم قبل بدء العمل.";
+   return '<div class="panel"><div class="sectionhead"><h2>💰 الأرصدة الافتتاحية</h2><span class="tag">مطلوب قبل البدء</span></div><div class="notice">'+intro+'</div><div class="formgrid" style="margin-top:12px">'+
+    (legacy?'':'<div><label>الصندوق بالدولار</label><input id="staffOpenUsd" type="number" min="0" step=".01" placeholder="أدخل الرصيد"></div><div><label>الصندوق بالليرة (بالآلاف)</label><input id="staffOpenLbp" type="number" min="0" step="1" placeholder="أدخل الرصيد"></div><div><label>رصيد Top Up بالليرة (بالآلاف)</label><input id="staffOpenTopupLbp" type="number" min="0" step="1" placeholder="أدخل الرصيد"></div>')+
+    '<div><label>رصيد خط المحل Alfa بالدولار</label><input id="staffOpenAlfaUsd" type="number" min="0" step=".01" placeholder="أدخل الرصيد"></div><div><label>تاريخ صلاحية خط Alfa</label><input id="staffOpenAlfaExpiry" type="date"></div><div><label>رصيد خط المحل Touch بالدولار</label><input id="staffOpenTouchUsd" type="number" min="0" step=".01" placeholder="أدخل الرصيد"></div><div><label>تاريخ صلاحية خط Touch</label><input id="staffOpenTouchExpiry" type="date"></div></div><button type="button" class="btn green" id="saveStaffOpening" style="width:100%;margin-top:14px;min-height:50px">حفظ الأرصدة الافتتاحية</button><div id="staffOpeningMsg" class="msg"></div></div>';
+  }
+  const body='<div class="grid"><div><div class="muted">الصندوق بالدولار</div><h3>'+money(openingRow.opening_usd,"usd")+'</h3></div><div><div class="muted">الصندوق بالليرة</div><h3>'+money(openingRow.opening_lbp,"lbp")+'</h3></div><div><div class="muted">رصيد Top Up بالليرة</div><h3>'+money(openingRow.opening_topup_lbp,"lbp")+'</h3></div><div><div class="muted">رصيد خط Alfa</div><h3>'+money(openingRow.opening_alfa_usd,"usd")+'</h3><small class="muted">الصلاحية: '+esc(openingRow.opening_alfa_expiry)+'</small></div><div><div class="muted">رصيد خط Touch</div><h3>'+money(openingRow.opening_touch_usd,"usd")+'</h3><small class="muted">الصلاحية: '+esc(openingRow.opening_touch_expiry)+'</small></div></div>'+(openingRecorder?'<div class="muted">سجّله: '+esc(openingRecorder)+'</div>':'');
+  return '<div class="panel"><div class="sectionhead"><h2>💰 افتتاح جرور اليوم</h2><span class="tag">تم التسجيل</span></div>'+body+'</div>';
  };
  const cardBalances=[4.5,7.5,10,15,22.5,77];
  let savedCards=quickData.savedCards||[],cardsLoaded=Array.isArray(quickData.savedCards),cardsLoading=false;
@@ -793,7 +800,16 @@ async function quickPosPage(h){
   }
   h.innerHTML=openingPanel()+'<div class="panel"><h2>⚡ نقطة بيع الموظفين</h2><p class="muted">اختار القسم، حدّد الخدمة، راجع المبلغ، وبعدها أكّد البيع.</p>'+tabHtml()+'</div>'+body+pendingHtml();
 
-  const saveOpening=$("saveStaffOpening");if(saveOpening)saveOpening.onclick=async()=>{const btn=saveOpening;btn.disabled=true;try{if(!$("staffOpenUsd").value.trim()||!$("staffOpenLbp").value.trim()||!$("staffOpenTopupLbp").value.trim())throw Error("عبّي الأرصدة الثلاثة قبل الحفظ");const usd=Number($("staffOpenUsd").value),lbp=Number($("staffOpenLbp").value),topup=Number($("staffOpenTopupLbp").value);if([usd,lbp,topup].some(v=>!Number.isFinite(v)||v<0))throw Error("تأكد من إدخال أرصدة صحيحة وغير سالبة");const {error}=await db.rpc("save_daily_cash_opening",{p_branch_id:branchId,p_register_date:today,p_opening_usd:usd,p_opening_lbp:lbp,p_opening_topup_lbp:topup});if(error)throw error;await loadOpening();openingLoadError="";render();}catch(e){msg("staffOpeningMsg",e.message||"تعذّر تسجيل الافتتاح")}finally{if($("saveStaffOpening"))$("saveStaffOpening").disabled=false}};
+  const welcomeOk=$("staffWelcomeOk");if(welcomeOk)welcomeOk.onclick=()=>{welcomeAccepted=true;render()};
+  const saveOpening=$("saveStaffOpening");if(saveOpening)saveOpening.onclick=async()=>{const btn=saveOpening;btn.disabled=true;try{
+   const read=(id,label)=>{const el=$(id);if(!el)return null;const raw=el.value.trim();if(!raw)throw Error("عبّي "+label+" قبل الحفظ");const n=Number(raw);if(!Number.isFinite(n)||n<0)throw Error("تأكد من صحة "+label);return n};
+   const alfa=read("staffOpenAlfaUsd","رصيد خط Alfa"),touch=read("staffOpenTouchUsd","رصيد خط Touch"),alfaDate=$("staffOpenAlfaExpiry")?.value,touchDate=$("staffOpenTouchExpiry")?.value;
+   if(!alfaDate||!touchDate)throw Error("حدّد تاريخ صلاحية خطّي Alfa وTouch");
+   let rpcName,args;
+   if(openingRow){rpcName="save_daily_line_opening";args={p_branch_id:branchId,p_register_date:today,p_opening_alfa_usd:alfa,p_opening_alfa_expiry:alfaDate,p_opening_touch_usd:touch,p_opening_touch_expiry:touchDate};}
+   else{const usd=read("staffOpenUsd","رصيد الصندوق بالدولار"),lbp=read("staffOpenLbp","رصيد الصندوق بالليرة"),topup=read("staffOpenTopupLbp","رصيد Top Up");rpcName="save_daily_cash_opening_with_lines";args={p_branch_id:branchId,p_register_date:today,p_opening_usd:usd,p_opening_lbp:lbp*1000,p_opening_topup_lbp:topup*1000,p_opening_alfa_usd:alfa,p_opening_alfa_expiry:alfaDate,p_opening_touch_usd:touch,p_opening_touch_expiry:touchDate};}
+   const {error}=await db.rpc(rpcName,args);if(error)throw error;await loadOpening();openingLoadError="";render();
+  }catch(e){msg("staffOpeningMsg",e.message||"تعذّر تسجيل الافتتاح")}finally{if($("saveStaffOpening"))$("saveStaffOpening").disabled=false}};
   h.querySelectorAll("[data-main-tab]").forEach(b=>b.onclick=()=>{activeTab=b.dataset.mainTab;pendingSale=null;render()});
   const choices=$("quickChoices");
   if(choices){
