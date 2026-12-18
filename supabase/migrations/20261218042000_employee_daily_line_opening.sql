@@ -133,18 +133,6 @@ begin
 end $$;
 
 
-insert into public.quick_topup_costs(provider,service_key,cost_lbp,sell_price_lbp)
-select p.provider,p.service_key,0,p.sell_price_lbp
-from (values
- ('Alfa','dollars:2',200000::numeric),('Alfa','dollars:3',300000::numeric),
- ('Alfa','months:1',300000::numeric),('Alfa','months:3',900000::numeric),('Alfa','months:12',3600000::numeric),
- ('Touch','dollars:2',200000::numeric),('Touch','dollars:3',300000::numeric),
- ('Touch','months:1',300000::numeric),('Touch','months:3',900000::numeric),('Touch','months:12',3600000::numeric)
-) as p(provider,service_key,sell_price_lbp)
-on conflict(provider,service_key) do update
-set sell_price_lbp=coalesce(public.quick_topup_costs.sell_price_lbp,excluded.sell_price_lbp),
-    updated_at=now();
-
 create or replace function public.save_quick_topup_price(
   p_provider text,
   p_service_key text,
@@ -164,10 +152,10 @@ begin
   if v_role is null or v_role='employee' or not private.has_permission('topups.create') then
     raise exception 'تعديل أسعار التعبئة متاح للمدير فقط';
   end if;
-  insert into public.quick_topup_costs(provider,service_key,cost_lbp,sell_price_lbp,updated_by,updated_at)
-  values(p_provider,p_service_key,0,p_sell_price_lbp,auth.uid(),now())
-  on conflict(provider,service_key) do update
-    set sell_price_lbp=excluded.sell_price_lbp,updated_by=auth.uid(),updated_at=now();
+  update public.quick_topup_costs
+     set sell_price_lbp=p_sell_price_lbp,updated_by=auth.uid(),updated_at=now()
+   where provider=p_provider and service_key=p_service_key;
+  if not found then raise exception 'سجّل كلفة الخدمة أولاً، وبعدها حدّد سعر البيع'; end if;
   return jsonb_build_object('saved',true,'provider',p_provider,'service_key',p_service_key,'sell_price_lbp',p_sell_price_lbp);
 end;
 $function$;
