@@ -33,7 +33,7 @@ declare v_id uuid;
 begin
   if auth.uid() is null then raise exception 'يجب تسجيل الدخول أولاً'; end if;
   if not private.has_branch_access(p_branch_id) then raise exception 'لا تملك صلاحية الوصول إلى هذا الفرع'; end if;
-  if not (private.has_permission('topups.create') or private.has_permission('cash.create') or private.has_permission('sales.create')) then raise exception 'لا تملك صلاحية تسجيل افتتاح الجرور'; end if;
+  if not (private.has_permission('topups.create') or private.has_permission('cash.create') or private.has_permission('sales.create') or private.has_permission('maintenance.create') or private.has_permission('maintenance.view') or private.has_permission('maintenance.manage')) then raise exception 'لا تملك صلاحية تسجيل افتتاح الجرور'; end if;
   if p_register_date is distinct from (now() at time zone 'Asia/Beirut')::date then raise exception 'يمكن تسجيل افتتاح اليوم الحالي فقط'; end if;
   if coalesce(p_opening_usd,-1)<0 or coalesce(p_opening_lbp,-1)<0 or coalesce(p_opening_topup_lbp,-1)<0
      or coalesce(p_opening_alfa_usd,-1)<0 or coalesce(p_opening_touch_usd,-1)<0 then
@@ -71,7 +71,7 @@ declare v_id uuid;
 begin
   if auth.uid() is null then raise exception 'يجب تسجيل الدخول أولاً'; end if;
   if not private.has_branch_access(p_branch_id) then raise exception 'لا تملك صلاحية الوصول إلى هذا الفرع'; end if;
-  if not (private.has_permission('topups.create') or private.has_permission('cash.create') or private.has_permission('sales.create')) then raise exception 'لا تملك صلاحية تسجيل افتتاح الجرور'; end if;
+  if not (private.has_permission('topups.create') or private.has_permission('cash.create') or private.has_permission('sales.create') or private.has_permission('maintenance.create') or private.has_permission('maintenance.view') or private.has_permission('maintenance.manage')) then raise exception 'لا تملك صلاحية تسجيل افتتاح الجرور'; end if;
   if p_register_date is distinct from (now() at time zone 'Asia/Beirut')::date then raise exception 'يمكن تسجيل افتتاح اليوم الحالي فقط'; end if;
   if coalesce(p_opening_alfa_usd,-1)<0 or coalesce(p_opening_touch_usd,-1)<0 then
     raise exception 'أرصدة الخطوط يجب أن تكون أرقاماً صحيحة وغير سالبة';
@@ -98,6 +98,29 @@ revoke all on function public.save_daily_line_opening(uuid,date,numeric,date,num
 grant execute on function public.save_daily_cash_opening_with_lines(uuid,date,numeric,numeric,numeric,numeric,date,numeric,date) to authenticated;
 grant execute on function public.save_daily_line_opening(uuid,date,numeric,date,numeric,date) to authenticated;
 
+
+
+create or replace function public.get_daily_cash_opening(p_branch_id uuid,p_register_date date)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public', 'private', 'pg_temp'
+as $function$
+declare v_row public.daily_cash_registers%rowtype;
+begin
+ if auth.uid() is null then raise exception 'يجب تسجيل الدخول أولاً'; end if;
+ if not private.has_branch_access(p_branch_id) then raise exception 'لا تملك صلاحية الوصول إلى هذا الفرع'; end if;
+ if not (private.has_permission('topups.create') or private.has_permission('cash.create') or private.has_permission('sales.create') or private.has_permission('maintenance.create') or private.has_permission('maintenance.view') or private.has_permission('maintenance.manage') or private.has_permission('reports.view')) then
+  raise exception 'لا تملك صلاحية عرض افتتاح الجرور';
+ end if;
+ select * into v_row from public.daily_cash_registers where branch_id=p_branch_id and register_date=p_register_date;
+ if not found then return null; end if;
+ return to_jsonb(v_row);
+end;
+$function$;
+
+revoke all on function public.get_daily_cash_opening(uuid,date) from public;
+grant execute on function public.get_daily_cash_opening(uuid,date) to authenticated;
 
 alter table public.quick_topup_costs
   add column if not exists sell_price_lbp numeric;
