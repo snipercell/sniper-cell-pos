@@ -843,7 +843,7 @@ async function quickPosPage(h){
      msg("quickConfirmMsg","تم بيع الكرت وتسجيل "+money(data.amount_lbp)+" ل.ل بالصندوق مباشرة.",true);
     }else if(original.kind==="topup"){
      if(rate<=0)throw Error("اعتمد سعر الصرف من الإعدادات أولاً");
-     const x=original.item,result=await call("create_quick_topup_sale",{p_branch_id:branchId,p_provider:x.provider,p_category:x.category,p_amount:x.amount,p_months:x.months,p_exchange_rate:rate});
+     const x=original.item,result=await call("create_quick_topup_sale_with_saved_price",{p_branch_id:branchId,p_provider:x.provider,p_category:x.category,p_amount:x.amount,p_months:x.months,p_exchange_rate:rate});
      msg("quickConfirmMsg","تم البيع وتسجيل "+money(result.amount_lbp||x.price)+" ل.ل بالصندوق مباشرة.",true);
     }else if(original.kind==="phone"){
      const p=original.product,price=Number(original.finalPrice??p.sell_price_usd??0);if(!Number.isFinite(price)||price<0)throw Error("أدخل سعراً نهائياً صحيحاً");const result=await call("create_pos_sale_allow_balance",{p_branch_id:branchId,p_customer_name:"",p_customer_phone:"",p_items:[{product_id:p.id,description:p.name,quantity:1,unit_price_usd:price,serial_number:original.imei}],p_payments:[{currency:"USD",amount:price}],p_exchange_rate:rate>0?rate:1});
