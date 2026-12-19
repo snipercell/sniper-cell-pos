@@ -797,7 +797,7 @@ async function quickPosPage(h){
  };
  const cardBalances=[4.5,7.5,10,15,22.5,77];
  let savedCards=quickData.savedCards||[],cardsLoaded=Array.isArray(quickData.savedCards),cardsLoading=false;
- let activeTab=canTopups?"topups":canPhones?"phones":"maintenance",topupCategory="dollars",topupProvider="Alfa",pendingSale=null;
+ let activeTab=null,topupCategory="dollars",topupProvider="Alfa",pendingSale=null;
  const topupTiles=[];
  ["Alfa","Touch"].forEach(provider=>{
   [2,3].forEach(amount=>{const row=servicePriceRows.find(x=>x.provider===provider&&x.service_key==="dollars:"+amount);topupTiles.push({provider,category:"dollars",amount,months:null,price:Number(row?.sell_price_lbp||0),title:"تعبئة $"+amount});});
@@ -806,8 +806,8 @@ async function quickPosPage(h){
  const money=n=>Number(n||0).toLocaleString("en-US");
  const tabs=[];
  if(canTopups)tabs.push(["topups","📲","التشريج"]);
- if(canPhones)tabs.push(["phones","📱","الهواتف"]);
- if(canMaintenance)tabs.push(["maintenance","🔧","الصيانة"]);
+ if(canPhones)tabs.push(["phones","📱","المبيع"]);
+ if(canMaintenance)tabs.push(["maintenance","🔧","طلب صيانة"]);
  const tabHtml=()=>'<div class="quick-icon-grid quick-main-tabs">'+tabs.map(([key,ico,label])=>'<button type="button" class="quick-icon-tile '+(activeTab===key?'is-active':'')+'" data-main-tab="'+key+'"><span class="quick-icon">'+ico+'</span><b>'+label+'</b></button>').join("")+'</div>';
  const pendingHtml=()=>pendingSale?'<div class="panel quick-confirm-panel"><h3>مراجعة البيع</h3><div class="notice"><b>'+esc(pendingSale.title)+'</b><div class="muted">'+esc(pendingSale.detail||"")+(pendingSale.kind==="phone"||pendingSale.kind==="stock"?'<div class="muted" style="margin-top:8px">سعر الوحدة: '+esc(pendingSale.total)+'</div>':"")+'<strong style="display:block;margin-top:8px;font-size:22px">'+esc(pendingSale.total)+'</strong></div><div class="actions"><button type="button" class="btn" id="confirmQuickSale">تأكيد البيع وتسجيله بالصندوق</button><button type="button" class="btn ghost" id="cancelQuickSale">إلغاء</button></div><div id="quickConfirmMsg" class="msg"></div></div>':"";
  const render=()=>{
@@ -816,11 +816,11 @@ async function quickPosPage(h){
    body='<div class="panel"><h2>📲 التشريج</h2><div class="quick-icon-grid">'+[["dollars","💵","الدولارات"],["months","📅","الأشهر"],["cards","🎟️","الكروت"]].map(([k,i,l])=>'<button type="button" class="quick-icon-tile '+(topupCategory===k?'is-active':'')+'" data-topup-category="'+k+'"><span class="quick-icon">'+i+'</span><b>'+l+'</b></button>').join("")+'</div><div class="quick-provider-row"><button type="button" class="quick-provider-choice '+(topupProvider==="Alfa"?'is-active':'')+'" data-provider="Alfa">🔴 Alfa</button><button type="button" class="quick-provider-choice '+(topupProvider==="Touch"?'is-active':'')+'" data-provider="Touch">🔵 Touch</button></div><div id="quickChoices"></div><div id="qtMsg" class="msg"></div></div>';
   }else if(activeTab==="phones"){
    body='<div class="panel"><h2>📦 أصناف المبيعات</h2><input id="quickPhoneSearch" type="search" placeholder="ابحث عن أي صنف..." style="width:100%;box-sizing:border-box;margin:8px 0 14px;padding:13px;border-radius:12px"><div class="quick-icon-grid quick-phone-grid">'+(phones.length?phones.map(p=>'<button type="button" class="quick-icon-tile" data-qp="'+esc(p.id)+'"><span class="quick-icon">'+(p.tracking_type==="imei"?"📱":"📦")+'</span><b>'+esc(p.name)+'</b><small>'+(Number(p.sell_price_usd||0)>0?'$'+Number(p.sell_price_usd).toFixed(2):'السعر غير محدد')+'</small></button>').join(""):'<div class="notice">ما في أصناف متاحة للبيع حالياً.</div>')+'</div><div id="qpMsg" class="msg"></div></div>';
-  }else{
-   body='<div class="panel"><h2>🔧 الصيانة</h2><p class="muted">فتح طلبات الصيانة ومتابعة الدفعات وتسليم الأجهزة.</p><button type="button" class="btn" id="openQuickMaintenance" style="width:100%;min-height:64px;font-size:18px">فتح الصيانة</button></div>';
+  }else if(activeTab==="maintenance"){
+   body='<div class="panel"><h2>🔧 طلب صيانة</h2><p class="muted">تسجيل طلب جديد لاستلام جهاز للصيانة.</p><button type="button" class="btn" id="openQuickMaintenance" style="width:100%;min-height:64px;font-size:18px">فتح طلب صيانة</button></div>';
   }
   const needsOpening=!openingRow||!openingRow.opening_alfa_expiry||!openingRow.opening_touch_expiry;
-  h.innerHTML=needsOpening?openingPanel():openingPanel()+'<div class="panel"><h2>⚡ نقطة بيع الموظفين</h2><p class="muted">اختار القسم، حدّد الخدمة، راجع المبلغ، وبعدها أكّد البيع.</p>'+tabHtml()+'</div>'+body+pendingHtml();
+  h.innerHTML=needsOpening?openingPanel():openingPanel()+'<div class="panel"><h2>⚡ نقطة بيع الموظفين</h2>'+tabHtml()+'</div>'+body+pendingHtml();
 
   const welcomeOk=$("staffWelcomeOk");if(welcomeOk)welcomeOk.onclick=()=>{welcomeAccepted=true;render()};
   const saveOpening=$("saveStaffOpening");if(saveOpening)saveOpening.onclick=async()=>{const btn=saveOpening;btn.disabled=true;try{
