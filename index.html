@@ -815,30 +815,8 @@ async function quickPosPage(h){
   if(activeTab==="topups"){
    body='<div class="panel"><h2>📲 التشريج</h2><div class="quick-icon-grid">'+[["dollars","💵","الدولارات"],["months","📅","الأشهر"],["cards","🎟️","الكروت"]].map(([k,i,l])=>'<button type="button" class="quick-icon-tile '+(topupCategory===k?'is-active':'')+'" data-topup-category="'+k+'"><span class="quick-icon">'+i+'</span><b>'+l+'</b></button>').join("")+'</div><div class="quick-provider-row"><button type="button" class="quick-provider-choice '+(topupProvider==="Alfa"?'is-active':'')+'" data-provider="Alfa">🔴 Alfa</button><button type="button" class="quick-provider-choice '+(topupProvider==="Touch"?'is-active':'')+'" data-provider="Touch">🔵 Touch</button></div><div id="quickChoices"></div><div id="qtMsg" class="msg"></div></div>';
   }else if(activeTab==="phones"){
-   body='<div class="panel"><h2>📦 أصناف المبيعات</h2><input id="quickPhoneSearch" type="search" placeholder="ابحث عن أي صنف..." style="width:100%;box-sizing:border-box;margin:8px 0 14px;padding:13px;border-radius:12px"><div class="quick-icon-grid quick-phone-grid">'+(phones.length?phones.map(p=>'<button type="button" class="quick-icon-tile" data-qp="'+esc(p.id)+'"><span class="quick-icon">'+(p.tracking_type==="imei"?"📱":"📦")+'</span><b>'+esc(p.name)+'</b><small>'+(Number(p.sell_price_usd||0)>0?'
-   body='<div class="panel"><h2>🔧 الصيانة</h2><p class="muted">فتح طلبات الصيانة ومتابعة الدفعات وتسليم الأجهزة.</p><button type="button" class="btn" id="openQuickMaintenance" style="width:100%;min-height:64px;font-size:18px">فتح الصيانة</button></div>';
-  }
-  const needsOpening=!openingRow||!openingRow.opening_alfa_expiry||!openingRow.opening_touch_expiry;
-  h.innerHTML=needsOpening?openingPanel():openingPanel()+'<div class="panel"><h2>⚡ نقطة بيع الموظفين</h2><p class="muted">اختار القسم، حدّد الخدمة، راجع المبلغ، وبعدها أكّد البيع.</p>'+tabHtml()+'</div>'+body+pendingHtml();
-
-  const welcomeOk=$("staffWelcomeOk");if(welcomeOk)welcomeOk.onclick=()=>{welcomeAccepted=true;render()};
-  const saveOpening=$("saveStaffOpening");if(saveOpening)saveOpening.onclick=async()=>{const btn=saveOpening;btn.disabled=true;try{
-   const read=(id,label)=>{const el=$(id);if(!el)return null;const raw=el.value.trim();if(!raw)throw Error("عبّي "+label+" قبل الحفظ");const n=Number(raw);if(!Number.isFinite(n)||n<0)throw Error("تأكد من صحة "+label);return n};
-   const alfa=read("staffOpenAlfaUsd","رصيد خط Alfa"),touch=read("staffOpenTouchUsd","رصيد خط Touch"),alfaDate=$("staffOpenAlfaExpiry")?.value,touchDate=$("staffOpenTouchExpiry")?.value;
-   if(!alfaDate||!touchDate)throw Error("حدّد تاريخ صلاحية خطّي Alfa وTouch");
-   let rpcName,args;
-   if(openingRow){rpcName="save_daily_line_opening";args={p_branch_id:branchId,p_register_date:today,p_opening_alfa_usd:alfa,p_opening_alfa_expiry:alfaDate,p_opening_touch_usd:touch,p_opening_touch_expiry:touchDate};}
-   else{const usd=read("staffOpenUsd","رصيد الصندوق بالدولار"),lbp=read("staffOpenLbp","رصيد الصندوق بالليرة"),topup=read("staffOpenTopupLbp","رصيد Top Up");rpcName="save_daily_cash_opening_with_lines";args={p_branch_id:branchId,p_register_date:today,p_opening_usd:usd,p_opening_lbp:lbp*1000,p_opening_topup_lbp:topup*1000,p_opening_alfa_usd:alfa,p_opening_alfa_expiry:alfaDate,p_opening_touch_usd:touch,p_opening_touch_expiry:touchDate};}
-   const {error}=await db.rpc(rpcName,args);if(error)throw error;await loadOpening();openingLoadError="";render();
-  }catch(e){msg("staffOpeningMsg",e.message||"تعذّر تسجيل الافتتاح")}finally{if($("saveStaffOpening"))$("saveStaffOpening").disabled=false}};
-  h.querySelectorAll("[data-main-tab]").forEach(b=>b.onclick=()=>{activeTab=b.dataset.mainTab;pendingSale=null;render()});
-  const choices=$("quickChoices");
-  if(choices){
-   if(topupCategory==="cards"){
-    if(!cardsLoaded){
-     choices.innerHTML='<div class="notice">جارٍ تحميل أسعار الكروت...</div>';
-     if(!cardsLoading){cardsLoading=true;db.from("quick_topup_cards").select("provider,card_amount_usd,sell_price_lbp").then(({data,error})=>{cardsLoading=false;if(error){msg("qtMsg",error.message);return;}savedCards=data||[];quickData.savedCards=savedCards;cardsLoaded=true;render();}).catch(e=>{cardsLoading=false;msg("qtMsg",e.message||"تعذّر تحميل الكروت");});}
-    }else{
+   body='<div class="panel"><h2>📦 أصناف المبيعات</h2><input id="quickPhoneSearch" type="search" placeholder="ابحث عن أي صنف..." style="width:100%;box-sizing:border-box;margin:8px 0 14px;padding:13px;border-radius:12px"><div class="quick-icon-grid quick-phone-grid">'+(phones.length?phones.map(p=>'<button type="button" class="quick-icon-tile" data-qp="'+esc(p.id)+'"><span class="quick-icon">'+(p.tracking_type==="imei"?"📱":"📦")+'</span><b>'+esc(p.name)+'</b><small>'+(Number(p.sell_price_usd||0)>0?'$'+Number(p.sell_price_usd).toFixed(2):'السعر غير محدد')+'</small></button>').join(""):'<div class="notice">ما في أصناف متاحة للبيع حالياً.</div>')+'</div><div id="qpMsg" class="msg"></div></div>';
+  }else{
      choices.innerHTML='<h3>'+topupProvider+' — اختار قيمة الكرت</h3><div class="recharge-card-grid">'+cardBalances.map(v=>{const row=savedCards.find(x=>x.provider===topupProvider&&Number(x.card_amount_usd)===v),price=Number(row?.sell_price_lbp||0),mark=topupProvider==="Alfa"?"A":"T";return '<button type="button" class="recharge-card-tile" data-pick-card="'+v+'" '+(price<=0?'disabled':'')+'><span class="recharge-card-art"><span class="recharge-card-brand">'+mark+'</span><span class="recharge-card-chip">▦</span><b>$ '+v+'</b><small>'+topupProvider+'</small></span><span class="recharge-card-price">'+(price>0?money(price)+" ل.ل":"السعر غير محدد")+'</span></button>'}).join("")+'</div>';
     }
    }else{
