@@ -1419,6 +1419,22 @@ async function reportsPage(h){
   '<button type="button" class="panel" data-report-detail="cash"><div class="muted">ربح التعبئة بالدولار</div><h2>$'+topupProfitUsd.toFixed(2)+'</h2><div class="muted">قبل المصاريف العامة، ولا يشمل ربح البضاعة</div></button></div></div>'+
   '<div class="panel" id="reportDetails"><div class="muted">اكبس على أي قسم لعرض التفاصيل.</div></div><div class="panel" id="reportInvoicePreview"><div class="muted">اختار رقم فاتورة لعرضها بدون تعديل.</div></div>'+
   '<div class="panel notice">إقفال الصندوق محسوب من المقبوضات الفعلية، التعبئة، المشتريات، المصاريف المعتمدة وحركات الصندوق والمرتجعات. ربح الأجهزة والإكسسوارات النهائي يحتاج حفظ كلفة القطعة وقت البيع؛ لذلك ما رح أعرض رقم ربح إجمالي مضلّل. المصاريف المعلّقة لا تُخصم قبل اعتمادها.</div>';
+  // Daily close cash count: preview-only reconciliation; it never writes to the live cashbox.
+  const closeCountPanel=document.createElement("div");closeCountPanel.className="panel";
+  closeCountPanel.innerHTML='<div class="sectionhead"><h2>إقفال النهار · عدّ الصندوق</h2><span class="tag">مطابقة قبل الإقفال</span></div><p class="muted">عدّ الموجود فعلياً واكتبه هون. البرنامج بيقارنه مع الرصيد المتوقع من كل حركات النهار، وبيفرجيك الفرق بكل عملة.</p><div class="formgrid"><div><label>الموجود فعلياً بالصندوق بالدولار</label><input id="countCashUsd" type="number" min="0" step=".01" placeholder="اكتب المبلغ الموجود"></div><div><label>الموجود فعلياً بالصندوق بالليرة</label><input id="countCashLbp" type="number" min="0" step="1" placeholder="اكتب المبلغ الموجود بالليرة"></div><div><label>رصيد Top Up الفعلي بالدولار</label><input id="countTopUsd" type="number" min="0" step=".01" placeholder="اكتب رصيد التشريج"></div><div><label>رصيد Top Up الفعلي بالليرة</label><input id="countTopLbp" type="number" min="0" step="1" placeholder="اكتب رصيد التشريج بالليرة"></div></div><div id="closeCountResults" class="notice" style="margin-top:12px">عبّي الموجود الفعلي لتظهر المطابقة والفرق.</div><p class="muted" style="font-size:12px;margin-top:10px">هيدي نسخة تجربة للمطابقة فقط: ما بتغيّر الصندوق، وما بتقفل اليوم أو تمنع تسجيل عمليات جديدة.</p>';
+  h.appendChild(closeCountPanel);
+  const closeCountFields=["countCashUsd","countCashLbp","countTopUsd","countTopLbp"];
+  const closeExpected={countCashUsd:close.cashUsd,countCashLbp:close.cashLbp,countTopUsd:close.topUsd,countTopLbp:close.topLbp};
+  const closeLabels={countCashUsd:"الصندوق USD",countCashLbp:"الصندوق LBP",countTopUsd:"Top Up USD",countTopLbp:"Top Up LBP"};
+  const closeFormat=(v,c)=>c==="countCashLbp"||c==="countTopLbp"?Number(v).toLocaleString("en-US")+" ل.ل":(v<0?"-$":"$")+Math.abs(Number(v)).toFixed(2);
+  const updateCloseCount=()=>{
+   const filled=closeCountFields.filter(id=>$(id)&&$(id).value.trim()!=="");
+   if(!filled.length){$("closeCountResults").textContent="عبّي الموجود الفعلي لتظهر المطابقة والفرق.";return;}
+   const missing=closeCountFields.filter(id=>!$(id)||$(id).value.trim()==="");
+   const rows=filled.map(id=>{const actual=Number($(id).value),expected=Number(closeExpected[id]||0),diff=actual-expected;return '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--line)"><b>'+closeLabels[id]+'</b><span>المتوقع: '+closeFormat(expected,id)+' · الفعلي: '+closeFormat(actual,id)+' · الفرق: <b style="color:'+(Math.abs(diff)<0.005?'#36c98c':'#ffbd78')+'">'+(diff>0?"+":"")+closeFormat(diff,id)+'</b></span></div>'}).join("");
+   $("closeCountResults").innerHTML=rows+(missing.length?'<p class="muted">باقي '+missing.length+' خانات لتكتمل المطابقة.</p>':'<p style="font-weight:800;color:#36c98c">اكتملت مطابقة العملات الأربع. راجع أي فرق قبل اعتماد الإقفال.</p>');
+  };
+  closeCountFields.forEach(id=>$(id).addEventListener("input",updateCloseCount));
   const maintenanceForDay=(maintenanceReportRows||[]).filter(x=>dateKey(x.created_at)===day);
   const maintenanceRevenue=maintenanceForDay.reduce((n,x)=>n+Number(x.total_price_usd||0),0);
   const maintenanceCost=maintenanceForDay.reduce((n,x)=>n+(x.maintenance_parts||[]).reduce((a,p)=>a+Number(p.line_cost_usd||0),0),0);
