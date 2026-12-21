@@ -303,12 +303,12 @@ async function scanBarcode(onDetected,messageId,options={}){
  const loadScript=src=>new Promise((resolve,reject)=>{const script=document.createElement("script");script.src=src;script.async=true;script.onload=()=>resolve(true);script.onerror=()=>{script.remove();reject(Error("load"))};document.head.append(script)});
  const digitsOnly=text=>String(text||"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
  const validImei=value=>{
-  const digits=String(value||"");if(!/^\\d{15}$/.test(digits))return false;
+  const digits=String(value||"");if(!/^\d{15}$/.test(digits))return false;
   let sum=0;for(let i=0;i<digits.length;i++){let n=Number(digits[i]);if(i%2===1){n*=2;if(n>9)n-=9}sum+=n}
   return sum%10===0;
  };
  const extractImei=text=>{
-  const raw=digitsOnly(text),matches=raw.match(/(?:^|[^0-9])((?:[0-9][\\s-]*){14}[0-9])(?=$|[^0-9])/g)||[];
+  const raw=digitsOnly(text),matches=raw.match(/(?:^|[^0-9])((?:[0-9][\s-]*){14}[0-9])(?=$|[^0-9])/g)||[];
   for(const match of matches){const value=match.replace(/[^0-9]/g,"");if(value.length===15&&validImei(value))return value}
   return "";
  };
