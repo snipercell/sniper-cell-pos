@@ -1436,7 +1436,7 @@ async function reportsPage(h){
    if(!filled.length){$("closeCountResults").textContent="عبّي الموجود الفعلي لتظهر المطابقة والنتيجة التلقائية.";return;}
    const missing=closeCountFields.filter(id=>!$(id)||$(id).value.trim()==="");
    const values={};
-   const rows=filled.map(id=>{const field=$(id),raw=Number(String(field.value).replace(/,/g,"")),actual=isCloseLbp(id)?(field.dataset.normalized==="true"?raw:raw*1000):raw,expected=Number(closeExpected[id]||0),diff=actual-expected;values[id]=diff;return '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--line)"><b>'+closeLabels[id]+'</b><span>المتوقع: '+closeFormat(expected,id)+' · الفعلي: '+closeFormat(actual,id)+' · '+(diff>=0?'زيادة: ':'نقص: ')+closeFormat(Math.abs(diff),id)+'</span></div>'}).join("");
+   const rows=filled.map(id=>{const field=$(id),raw=Number(String(field.value).replace(/,/g,"")),actual=isCloseLbp(id)?(field.dataset.normalized==="true"?raw:raw*1000):raw,expected=Number(closeExpected[id]||0),diff=actual-Math.abs(expected);values[id]=diff;return '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--line)"><b>'+closeLabels[id]+'</b><span>المتوقع: '+closeFormat(expected,id)+' · الفعلي: '+closeFormat(actual,id)+' · '+(diff>=0?'زيادة: ':'نقص: ')+closeFormat(Math.abs(diff),id)+'</span></div>'}).join("");
    let summary="";
    if(missing.length){summary='<p class="muted">باقي '+missing.length+' خانات لتكتمل المطابقة النهائية.</p>';}
    else if(closeFxRate<=0){summary='<p style="font-weight:800;color:#ffbd78">لا يوجد سعر صرف معتمد؛ لا يمكن موازنة الدولار والليرة تلقائياً.</p>';}
