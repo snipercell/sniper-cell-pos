@@ -1357,7 +1357,7 @@ async function reportsPage(h){
   const lbpCashIn=sum(dc,"amount",x=>x.currency==="LBP"&&x.direction==="in"),lbpCashOut=sum(dc,"amount",x=>x.currency==="LBP"&&x.direction==="out");
   const usdExpenses=sum(de,"amount",x=>x.currency==="USD"),lbpExpenses=sum(de,"amount",x=>x.currency==="LBP");
   const usdPurchase=sum(dp,"total_usd");
-  return {ds,dp,de,dt,dc,dr,sp,dollars,months,cards,usdSales,lbpSales,usdTopup,lbpTopup,usdTopupCost,lbpTopupCost,usdCashIn,usdCashOut,lbpCashIn,lbpCashOut,usdExpenses,lbpExpenses,usdPurchase,usdIn:usdSales+usdTopup+usdCashIn,usdOut:usdPurchase+usdExpenses+usdTopupCost+usdCashOut,lbpIn:lbpSales+lbpTopup+lbpCashIn,lbpOut:lbpExpenses+lbpCashOut+lbpTopupCost};
+  return {ds,dp,de,dt,dc,dr,sp,dollars,months,cards,usdSales,lbpSales,usdTopup,lbpTopup,usdTopupCost,lbpTopupCost,usdCashIn,usdCashOut,lbpCashIn,lbpCashOut,usdExpenses,lbpExpenses,usdPurchase,usdIn:usdSales+usdTopup+usdCashIn,usdOut:usdExpenses+usdTopupCost+usdCashOut,lbpIn:lbpSales+lbpTopup+lbpCashIn,lbpOut:lbpExpenses+lbpCashOut+lbpTopupCost};
  };
  const shift=(day,n)=>{const d=new Date(day+"T12:00:00");d.setDate(d.getDate()+n);return dateKey(d)};
  const balances=(opening,day)=>{
