@@ -240,31 +240,6 @@ html[data-theme="light"] .buy-product-suggestions{background:#fff;border-color:#
 html[data-theme="light"] .buy-product-option{color:#20344c;border-color:#e1eaf4}
 html[data-theme="light"] .buy-product-option:hover,html[data-theme="light"] .buy-product-option:active{background:#eaf3ff}
 html[data-theme="light"] .buy-product-empty{color:#536b84}
-
-/* Cell Shop top-up manager dashboard */
-.topup-dashboard,.topup-profit-panel{background:linear-gradient(145deg,rgba(24,43,67,.97),rgba(14,27,44,.98));border:1px solid rgba(111,151,194,.22);border-radius:18px;padding:17px;margin-bottom:16px;box-shadow:0 10px 28px rgba(0,0,0,.12)}
-.topup-provider-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.topup-provider-card{min-width:0;border:1px solid var(--line);border-radius:16px;padding:15px;background:linear-gradient(145deg,#17283d,#101d30)}
-.topup-provider-alfa{border-top:4px solid #df5260}.topup-provider-touch{border-top:4px solid #398ce8}
-.topup-provider-head{display:flex;align-items:center;gap:10px}.topup-provider-icon{font-size:25px}.topup-provider-head>div{display:flex;flex-direction:column;gap:2px}.topup-provider-head>div small{font-size:11px;color:var(--muted)}
-.topup-provider-status{margin-right:auto;border-radius:30px;padding:5px 9px;font-size:11px;background:rgba(32,168,121,.13);color:#66d5ad;white-space:nowrap}
-.topup-provider-status.is-warning{background:rgba(212,91,104,.16);color:#ff9aa4}.topup-provider-status.is-soon{background:rgba(216,173,99,.15);color:#edc77e}
-.topup-provider-balance{font-size:32px;font-weight:900;letter-spacing:-.5px;margin:13px 0 4px;direction:ltr;text-align:right}
-.topup-provider-meta{font-size:11px;color:var(--muted);line-height:1.7}.topup-provider-alert{margin-top:9px;padding:8px 10px;border-radius:9px;background:rgba(212,91,104,.12);color:#ffabb2;font-size:12px}
-.topup-line-opening{border-color:rgba(76,156,242,.4)}.topup-line-opening .formgrid{margin-top:12px}
-.topup-profit-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.topup-profit-kpis>div{border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0;background:rgba(255,255,255,.025)}
-.topup-profit-kpis small,.topup-profit-kpis b{display:block}.topup-profit-kpis small{color:var(--muted);font-size:12px;margin-bottom:7px}.topup-profit-kpis b{font-size:17px;overflow-wrap:anywhere}
-.topup-profit-kpis .topup-negative{color:#ff8d98}
-.topup-profit-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:11px}
-.topup-profit-breakdown>div{display:flex;flex-direction:column;gap:5px;border-right:3px solid var(--line);padding:8px 11px;background:rgba(255,255,255,.025);border-radius:9px;font-size:12px}
-.topup-profit-breakdown>div:first-child{border-right-color:#df5260}.topup-profit-breakdown>div:last-child{border-right-color:#398ce8}
-.topup-profit-breakdown span{color:var(--muted)}.topup-profit-panel>p{font-size:11px;margin:10px 0 0}
-html[data-theme="light"] .topup-dashboard,html[data-theme="light"] .topup-profit-panel{background:linear-gradient(145deg,#fff,#f8fbff);border-color:#dce5f0}
-html[data-theme="light"] .topup-provider-card{background:linear-gradient(145deg,#fff,#f7faff)}
-html[data-theme="light"] .topup-profit-kpis>div,html[data-theme="light"] .topup-profit-breakdown>div{background:#f8fbff}
-@media(max-width:650px){.topup-provider-grid{grid-template-columns:1fr}.topup-profit-kpis{grid-template-columns:1fr 1fr}.topup-profit-kpis>div:last-child{grid-column:1/-1}.topup-profit-breakdown{grid-template-columns:1fr}.topup-provider-balance{font-size:29px}}
-
 </style></head><body>
 <section id="recoveryView" class="login-wrap hidden"><div class="card login-card"><div class="brand"><div class="mark">POS</div><div><b class="brand-name">نظام نقاط البيع</b><div class="muted" style="font-size:12px">إعداد كلمة المرور</div></div></div><h1>تعيين كلمة مرور جديدة</h1><p class="muted">أدخل الكود الذي وصلك بالبريد، ثم اختر كلمة مرور جديدة.</p><form id="recoveryForm"><label>البريد الإلكتروني</label><input id="recoveryEmail" type="email" readonly required><label>كود التحقق من البريد</label><input id="recoveryCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}" required><label>كلمة المرور الجديدة</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><label>تأكيد كلمة المرور</label><input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" required><button class="btn wide" id="savePassword">حفظ كلمة المرور</button><div id="recoveryMsg" class="msg"></div></form></div></section>
 <section id="loginView" class="login-wrap"><div class="card login-card">
@@ -1352,7 +1327,7 @@ async function topupsPage(h){
  const todayRows=(r||[]).filter(x=>isToday(x.created_at)),todayStats=profitStats(todayRows);
  const providerStats=provider=>profitStats(todayRows.filter(x=>x.provider===provider));
  const providerBalance=provider=>{
-  const alfa=provider==="Alfa",opening=Number(alfa?openingRow?.opening_alfa_usd:openingRow?.opening_touch_usd||0);
+  const alfa=provider==="Alfa",opening=Number((alfa?openingRow?.opening_alfa_usd:openingRow?.opening_touch_usd)||0);
   const used=(r||[]).filter(x=>x.provider===provider&&isToday(x.created_at)).reduce((n,x)=>n+Number(x.cost_usd||0)+(fxRate>0?Number(x.cost_lbp||0)/fxRate:0),0);
   const expiry=alfa?openingRow?.opening_alfa_expiry:openingRow?.opening_touch_expiry;
   return {opening,used,remaining:opening-used,expiry,configured:!!openingRow&&!!expiry};
@@ -3543,6 +3518,31 @@ loadBranding();
 .quick-confirm-panel{border:1px solid var(--blue);margin-top:14px}
 .quick-confirm-panel .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
 .quick-confirm-panel .actions button{flex:1;min-width:130px}
+
+/* Cell Shop top-up manager dashboard */
+.topup-dashboard,.topup-profit-panel{background:linear-gradient(145deg,rgba(24,43,67,.97),rgba(14,27,44,.98));border:1px solid rgba(111,151,194,.22);border-radius:18px;padding:17px;margin-bottom:16px;box-shadow:0 10px 28px rgba(0,0,0,.12)}
+.topup-provider-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.topup-provider-card{min-width:0;border:1px solid var(--line);border-radius:16px;padding:15px;background:linear-gradient(145deg,#17283d,#101d30)}
+.topup-provider-alfa{border-top:4px solid #df5260}.topup-provider-touch{border-top:4px solid #398ce8}
+.topup-provider-head{display:flex;align-items:center;gap:10px}.topup-provider-icon{font-size:25px}.topup-provider-head>div{display:flex;flex-direction:column;gap:2px}.topup-provider-head>div small{font-size:11px;color:var(--muted)}
+.topup-provider-status{margin-right:auto;border-radius:30px;padding:5px 9px;font-size:11px;background:rgba(32,168,121,.13);color:#66d5ad;white-space:nowrap}
+.topup-provider-status.is-warning{background:rgba(212,91,104,.16);color:#ff9aa4}.topup-provider-status.is-soon{background:rgba(216,173,99,.15);color:#edc77e}
+.topup-provider-balance{font-size:32px;font-weight:900;letter-spacing:-.5px;margin:13px 0 4px;direction:ltr;text-align:right}
+.topup-provider-meta{font-size:11px;color:var(--muted);line-height:1.7}.topup-provider-alert{margin-top:9px;padding:8px 10px;border-radius:9px;background:rgba(212,91,104,.12);color:#ffabb2;font-size:12px}
+.topup-line-opening{border-color:rgba(76,156,242,.4)}.topup-line-opening .formgrid{margin-top:12px}
+.topup-profit-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.topup-profit-kpis>div{border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0;background:rgba(255,255,255,.025)}
+.topup-profit-kpis small,.topup-profit-kpis b{display:block}.topup-profit-kpis small{color:var(--muted);font-size:12px;margin-bottom:7px}.topup-profit-kpis b{font-size:17px;overflow-wrap:anywhere}
+.topup-profit-kpis .topup-negative{color:#ff8d98}
+.topup-profit-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:11px}
+.topup-profit-breakdown>div{display:flex;flex-direction:column;gap:5px;border-right:3px solid var(--line);padding:8px 11px;background:rgba(255,255,255,.025);border-radius:9px;font-size:12px}
+.topup-profit-breakdown>div:first-child{border-right-color:#df5260}.topup-profit-breakdown>div:last-child{border-right-color:#398ce8}
+.topup-profit-breakdown span{color:var(--muted)}.topup-profit-panel>p{font-size:11px;margin:10px 0 0}
+html[data-theme="light"] .topup-dashboard,html[data-theme="light"] .topup-profit-panel{background:linear-gradient(145deg,#fff,#f8fbff);border-color:#dce5f0}
+html[data-theme="light"] .topup-provider-card{background:linear-gradient(145deg,#fff,#f7faff)}
+html[data-theme="light"] .topup-profit-kpis>div,html[data-theme="light"] .topup-profit-breakdown>div{background:#f8fbff}
+@media(max-width:650px){.topup-provider-grid{grid-template-columns:1fr}.topup-profit-kpis{grid-template-columns:1fr 1fr}.topup-profit-kpis>div:last-child{grid-column:1/-1}.topup-profit-breakdown{grid-template-columns:1fr}.topup-provider-balance{font-size:29px}}
+
 </style>
 <div id="offlineStatus" role="status" aria-live="polite"></div>
 <script>
