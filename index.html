@@ -512,11 +512,12 @@ async function home(h){const currentBranch=branches.find(b=>b.id===branchId);con
    const back=document.createElement("button");back.type="button";back.className="btn manager-back";back.textContent="← رجوع للأقسام الرئيسية";back.onclick=renderManagerSections;launcher.appendChild(back);
    const heading=document.createElement("h2");heading.className="icon-launcher-title";heading.textContent=section.icon+" "+section.title;launcher.appendChild(heading);
    section.items.filter(([key])=>pageAllowed(key)).forEach(([key,icon,label])=>{
-    const tile=document.createElement("button");tile.type="button";tile.className="launch-tile manager-subtile";tile.innerHTML='<span class="launch-icon" aria-hidden="true">'+icon+'</span><span class="launch-label">'+label+'</span>';tile.onclick=()=>{window.managerPageBack=()=>renderManagerItems(section);renderPage(key)};launcher.appendChild(tile);
+    const tile=document.createElement("button");tile.type="button";tile.className="launch-tile manager-subtile";tile.innerHTML='<span class="launch-icon" aria-hidden="true">'+icon+'</span><span class="launch-label">'+label+'</span>';tile.onclick=()=>{window.managerPageBack=()=>{window.managerReturnSection=section.title;renderPage("home")};renderPage(key)};launcher.appendChild(tile);
    });
    if(!section.items.some(([key])=>pageAllowed(key))){const empty=document.createElement("p");empty.className="muted";empty.textContent="ما في خيارات متاحة بهالقسم حسب صلاحيات الحساب.";launcher.appendChild(empty);}
   };
   renderManagerSections();
+  if(window.managerReturnSection){const returnSection=managerSections.find(section=>section.title===window.managerReturnSection);window.managerReturnSection=null;if(returnSection){renderManagerItems(returnSection);window.managerPageBack=()=>renderManagerItems(returnSection)}}
   const welcomePanel=h.querySelector(".panel");if(welcomePanel)welcomePanel.after(launcher);else h.prepend(launcher);
  }else{
   const launchItems=[
