@@ -1781,7 +1781,8 @@ async function reportsPage(h){
    const b=$("saveOpening");b.disabled=true;
    try{
     const vals={opening_usd:Number($("openUsd").value),opening_lbp:Number($("openLbp").value)*1000,opening_topup_lbp:Number($("openTopLbp").value)*1000,opening_alfa_usd:Number($("openAlfaUsd").value),opening_alfa_expiry:$("openAlfaExpiry").value||null,opening_touch_usd:Number($("openTouchUsd").value),opening_touch_expiry:$("openTouchExpiry").value||null};
-    if(Object.values(vals).some(v=>!Number.isFinite(v)||v<0))throw Error("أدخل أرصدة صحيحة وغير سالبة");
+    const numericVals=[vals.opening_usd,vals.opening_lbp,vals.opening_topup_lbp,vals.opening_alfa_usd,vals.opening_touch_usd];
+    if(numericVals.some(v=>!Number.isFinite(v)||v<0))throw Error("أدخل أرصدة صحيحة وغير سالبة");
     const payload={branch_id:branchId,register_date:day,...vals,updated_by:user.id};
     const result=await db.from("daily_cash_registers").insert({...payload,created_by:user.id});
     if(result.error)throw result.error;
