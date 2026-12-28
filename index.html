@@ -1659,7 +1659,10 @@ async function reportsPage(h){
   const usdCashIn=sum(dc,"amount",x=>x.currency==="USD"&&x.direction==="in"),usdCashOut=sum(dc,"amount",x=>x.currency==="USD"&&x.direction==="out");
   const lbpCashIn=sum(dc,"amount",x=>x.currency==="LBP"&&x.direction==="in"),lbpCashOut=sum(dc,"amount",x=>x.currency==="LBP"&&x.direction==="out");
   const usdExpenses=sum(de,"amount",x=>x.currency==="USD"),lbpExpenses=sum(de,"amount",x=>x.currency==="LBP");
-  const usdPurchase=sum(dp,"total_usd");
+  // Preserve historical cash-closing calculations through 2026-12-28.
+  // From 2026-12-29 onward, purchases are supplier liabilities, not cash outflows;
+  // actual supplier payments already appear once in cash_transactions.
+  const usdPurchase=day<"2026-12-29"?sum(dp,"total_usd"):0;
   return {ds,dp,de,dt,dc,dr,dtr,sp,dollars,months,cards,usdSales,lbpSales,usdTopup,lbpTopup,usdTopupCost,lbpTopupCost,topupRechargeLbp,usdCashIn,usdCashOut,lbpCashIn,lbpCashOut,usdExpenses,lbpExpenses,usdPurchase,usdIn:usdSales+usdTopup+usdCashIn,usdOut:usdPurchase+usdExpenses+usdTopupCost+usdCashOut,lbpIn:lbpSales+lbpTopup+lbpCashIn,lbpOut:lbpExpenses+lbpCashOut+lbpTopupCost};
  };
  const shift=(day,n)=>{const d=new Date(day+"T12:00:00");d.setDate(d.getDate()+n);return dateKey(d)};
