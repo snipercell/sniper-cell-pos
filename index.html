@@ -1666,7 +1666,7 @@ async function reportsPage(h){
  const byDate=(arr,day,key="created_at")=>arr.filter(x=>dateKey(x[key])===day);
  const regMap=new Map(registers.map(x=>[x.register_date,x]));
  const movement=day=>{
-  const ds=byDate(sales,day),dp=byDate(purchases,day),de=byDate(expenses,day).filter(x=>x.status==="approved"),dt=byDate(topups,day),dc=byDate(cash,day).filter(x=>x.related_type!=="topup"),dr=byDate(returns,day),dtr=byDate(topupRecharges,day);
+  const ds=byDate(sales,day),dp=byDate(purchases,day),de=byDate(expenses,day).filter(x=>x.status==="approved"),dt=byDate(topups,day),dc=byDate(cash,day).filter(x=>x.related_type!=="topup"&&x.related_type!=="sale_payment"),dr=byDate(returns,day),dtr=byDate(topupRecharges,day);
   const ids=new Set(ds.map(x=>x.id)),sp=byDate(salePayments,day).filter(x=>ids.has(x.sale_id));
   const dollars=dt.filter(x=>x.category==="dollars"||x.category==="days"),months=dt.filter(x=>x.category==="months"),cards=dt.filter(x=>(x.category||"cards")==="cards");
   const usdSales=sum(sp,"amount",x=>x.currency==="USD"),lbpSales=sum(sp,"amount",x=>x.currency==="LBP");
@@ -1689,6 +1689,12 @@ async function reportsPage(h){
  const openingFor=day=>{
   const existing=regMap.get(day);
   if(existing)return {cashUsd:Number(existing.opening_usd||0),cashLbp:Number(existing.opening_lbp||0),topUsd:Number(existing.opening_topup_usd||0),topLbp:Number(existing.opening_topup_lbp||0),alfaUsd:Number(existing.opening_alfa_usd||0),alfaExpiry:existing.opening_alfa_expiry||"",touchUsd:Number(existing.opening_touch_usd||0),touchExpiry:existing.opening_touch_expiry||"",row:existing};
+  const previous=registers.filter(x=>x.register_date<day).sort((a,b)=>b.register_date.localeCompare(a.register_date))[0]||null;
+  if(previous){
+   let carried={cashUsd:Number(previous.opening_usd||0),cashLbp:Number(previous.opening_lbp||0),topUsd:Number(previous.opening_topup_usd||0),topLbp:Number(previous.opening_topup_lbp||0)};
+   for(let d=previous.register_date;d<day;d=shift(d,1)){const m=movement(d);carried={cashUsd:carried.cashUsd+m.usdIn-(m.usdOut-m.usdTopupCost),cashLbp:carried.cashLbp+m.lbpIn-(m.lbpOut-m.lbpTopupCost),topUsd:carried.topUsd-m.usdTopupCost,topLbp:carried.topLbp+m.topupRechargeLbp-m.lbpTopupCost};}
+   return {...carried,alfaUsd:0,alfaExpiry:"",touchUsd:0,touchExpiry:"",row:null};
+  }
   return {cashUsd:0,cashLbp:0,topUsd:0,topLbp:0,alfaUsd:0,alfaExpiry:"",touchUsd:0,touchExpiry:"",row:null};
  };
  const render=day=>{
@@ -1850,7 +1856,9 @@ async function reportsPage(h){
  const showDailyDetail=day=>{
   periodDrillMonth=reportPeriod==="year"?String(day).slice(0,7):null;
   periodSummary.querySelectorAll("[data-period-back]").forEach(x=>x.remove());
+  const keepPanel=$("reportPeriodPanel");
   render(day);
+  h.prepend(keepPanel);
   const back=document.createElement("button");back.type="button";back.className="btn ghost";back.dataset.periodBack="1";back.textContent=reportPeriod==="year"?"رجوع إلى التقرير السنوي":"رجوع إلى التقرير الشهري";
   periodSummary.prepend(back);
   back.onclick=()=>drawPeriod(reportPeriod,reportPeriodValue);
@@ -1860,6 +1868,7 @@ async function reportsPage(h){
   periodSelect.value=mode;
   periodDate.type=mode==="year"?"number":"date";
   periodDate.value=mode==="year"?String(value).slice(0,4):value;
+  if(mode==="day"){render(value);periodSummary.innerHTML='<p class="muted">التقرير اليومي مفصّل أدناه. اختر شهري أو سنوي لعرض الكشف التجميعي.</p>';return;}
   const start=mode==="year"?yearStart(value):monthStart(value);
   const end=mode==="year"?yearEnd(value):monthEnd(value);
   const rows=periodRows(start,end),totals=sumRows(rows),last=rows[rows.length-1];
@@ -1879,11 +1888,9 @@ async function reportsPage(h){
    periodSummary.querySelectorAll("[data-period-day]").forEach(b=>b.onclick=()=>showDailyDetail(b.dataset.periodDay));
   }
  };
- periodSelect.onchange=()=>{const mode=periodSelect.value;const value=periodDate.value||today;drawPeriod(mode,value)};
+ periodSelect.onchange=()=>drawPeriod(periodSelect.value,periodDate.value||today);
  periodDate.onchange=()=>drawPeriod(periodSelect.value,periodDate.value||today);
  drawPeriod("day",today);
- periodSelect.onchange=()=>{const mode=periodSelect.value;const value=periodDate.value||today;if(mode==="day"){render(value);periodSummary.innerHTML='<p class="muted">التقرير اليومي مفصّل أدناه. اختر شهري أو سنوي لعرض الكشف التجميعي.</p>';}else drawPeriod(mode,value)};
- periodDate.onchange=()=>{if(periodSelect.value==="day"){render(periodDate.value);periodSummary.innerHTML='<p class="muted">التقرير اليومي مفصّل أدناه.</p>';}else drawPeriod(periodSelect.value,periodDate.value)};
 }
 async function settingsPage(h){
  if(!can("settings.manage"))throw Error("لا تملك صلاحية الإعدادات");
