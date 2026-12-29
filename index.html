@@ -1870,6 +1870,7 @@ async function reportsPage(h){
   periodDate.type=mode==="year"?"number":"date";
   periodDate.value=mode==="year"?String(value).slice(0,4):value;
   if(mode==="day"){const keepPanel=$("reportPeriodPanel");render(value);h.prepend(keepPanel);periodSummary.innerHTML='<p class="muted">التقرير اليومي مفصّل أدناه. اختر شهري أو سنوي لعرض الكشف التجميعي.</p>';return;}
+  const keepPanel=$("reportPeriodPanel");Array.from(h.children).forEach(node=>{if(node!==keepPanel)node.hidden=true;});
   const start=mode==="year"?yearStart(value):monthStart(value);
   const end=mode==="year"?yearEnd(value):monthEnd(value);
   const rows=periodRows(start,end),totals=sumRows(rows),last=rows[rows.length-1];
