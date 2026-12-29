@@ -1569,17 +1569,16 @@ async function topupAccountPage(h){
 async function suppliersPage(h){
  if(profile?.role==="employee"||!can("purchases.view")||!can("purchases.create")||!can("cash.create"))throw Error("حسابات الموردين متاحة للمدير فقط");
  if(!branchId)throw Error("اختار فرعاً أولاً");
- const [sr,pr,py,fr,tb]=await Promise.all([
+ const [sr,pr,py,fr]=await Promise.all([
   db.from("suppliers").select("id,name").order("name"),
   db.from("purchases").select("id,supplier_id,invoice_no,purchase_number,total_usd,created_at").eq("branch_id",branchId).not("supplier_id","is",null).order("created_at",{ascending:false}),
   db.from("supplier_payments").select("id,supplier_id,amount,currency,exchange_rate,paid_at,notes").eq("branch_id",branchId).order("paid_at",{ascending:false}),
   db.from("app_fx_rate").select("lbp_per_usd").eq("singleton",true).maybeSingle(),
-  Promise.resolve({data:[],error:null})
  ]);
- if(sr.error)throw sr.error;if(pr.error)throw pr.error;if(py.error)throw py.error;if(fr.error)throw fr.error;if(tb.error)throw tb.error;
+ if(sr.error)throw sr.error;if(pr.error)throw pr.error;if(py.error)throw py.error;if(fr.error)throw fr.error;
  const suppliers=sr.data||[],purchases=pr.data||[],payments=py.data||[],rate=Number(fr.data?.lbp_per_usd||0);
  const rows=suppliers.map(v=>{const invoices=purchases.filter(x=>x.supplier_id===v.id),paid=payments.filter(x=>x.supplier_id===v.id),total=invoices.reduce((a,x)=>a+Number(x.total_usd||0),0),paidUsd=paid.reduce((a,x)=>a+(x.currency==="USD"?Number(x.amount||0):(Number(x.exchange_rate)>0?Number(x.amount||0)/Number(x.exchange_rate):0)),0);return {...v,invoices,paid,total,paidUsd,balance:total-paidUsd}}).filter(x=>x.invoices.length||x.paid.length);
- const fmt=n=>Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}),topFmt=n=>Number(n||0).toLocaleString("en-US");
+ const fmt=n=>Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
  const total=rows.reduce((a,x)=>a+x.total,0),paid=rows.reduce((a,x)=>a+x.paidUsd,0),balance=rows.reduce((a,x)=>a+x.balance,0),options=rows.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("");
  h.innerHTML='<div class="grid"><div class="panel"><div class="muted">إجمالي فواتير المشتريات</div><h2>$'+fmt(total)+'</h2></div><div class="panel"><div class="muted">مدفوع فواتير المشتريات</div><h2>$'+fmt(paid)+'</h2></div><div class="panel"><div class="muted">المتبقي لفواتير المشتريات</div><h2>$'+fmt(balance)+'</h2></div></div>'+
  '<div class="panel"><h2>تسجيل دفعة لمورد المشتريات</h2><div class="formgrid"><div><label>المورد</label><select id="supplierPayId"><option value="">اختار المورد</option>'+options+'</select></div><div><label>المبلغ</label><input id="supplierPayAmount" type="number" min="0.01" step="0.01" placeholder="المبلغ"></div><div><label>العملة</label><select id="supplierPayCurrency"><option value="USD">دولار USD</option><option value="LBP">ليرة LBP</option></select></div><div id="supplierPayRateWrap" class="hidden"><label>سعر الصرف وقت الدفع</label><input id="supplierPayRate" type="number" min="1" step="1" value="'+(rate||"")+'"></div><div class="field full"><label>ملاحظات</label><input id="supplierPayNotes" placeholder="اختياري"></div></div><button class="btn green" id="saveSupplierPayment" type="button">حفظ الدفعة وتسجيلها بالصندوق</button><div id="supplierPayMsg" class="msg"></div></div>'+
