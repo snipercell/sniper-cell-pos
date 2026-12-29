@@ -1846,6 +1846,7 @@ async function reportsPage(h){
   const anchor=periodAnchor(start),rows=[];
   let bal={cashUsd:anchor.cashUsd,cashLbp:anchor.cashLbp,topUsd:anchor.topUsd,topLbp:anchor.topLbp};
   for(let d=anchor.date;d<=end;d=addDays(d,1)){
+   const opening=regMap.get(d);if(opening&&d!==anchor.date)bal={cashUsd:Number(opening.opening_usd||0),cashLbp:Number(opening.opening_lbp||0),topUsd:Number(opening.opening_topup_usd||0),topLbp:Number(opening.opening_topup_lbp||0)};
    const m=movement(d);
    bal={cashUsd:bal.cashUsd+m.usdIn-(m.usdOut-m.usdTopupCost),cashLbp:bal.cashLbp+m.lbpIn-(m.lbpOut-m.lbpTopupCost),topUsd:bal.topUsd-m.usdTopupCost,topLbp:bal.topLbp+m.topupRechargeLbp-m.lbpTopupCost};
    if(d>=start)rows.push({day:d,m,balance:{...bal}});
@@ -1868,7 +1869,7 @@ async function reportsPage(h){
   periodSelect.value=mode;
   periodDate.type=mode==="year"?"number":"date";
   periodDate.value=mode==="year"?String(value).slice(0,4):value;
-  if(mode==="day"){render(value);periodSummary.innerHTML='<p class="muted">التقرير اليومي مفصّل أدناه. اختر شهري أو سنوي لعرض الكشف التجميعي.</p>';return;}
+  if(mode==="day"){const keepPanel=$("reportPeriodPanel");render(value);h.prepend(keepPanel);periodSummary.innerHTML='<p class="muted">التقرير اليومي مفصّل أدناه. اختر شهري أو سنوي لعرض الكشف التجميعي.</p>';return;}
   const start=mode==="year"?yearStart(value):monthStart(value);
   const end=mode==="year"?yearEnd(value):monthEnd(value);
   const rows=periodRows(start,end),totals=sumRows(rows),last=rows[rows.length-1];
