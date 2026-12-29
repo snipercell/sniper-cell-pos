@@ -1810,7 +1810,80 @@ async function reportsPage(h){
    }catch(err){msg("openingMsg",err.message)}finally{b.disabled=false}
   };
  };
+
  render(today);
+ // Periodic ledger: daily, monthly and yearly views use the same movement engine
+ // as the existing daily report, without creating or modifying financial records.
+ let reportPeriod="day", reportPeriodValue=today, reportDrillMonth=null;
+ const periodPanel='<div class="panel" id="reportPeriodPanel"><div class="sectionhead"><h2>كشف حركة الصندوق</h2><span class="tag">يومي · شهري · سنوي</span></div><div class="formgrid"><div><label>نوع التقرير</label><select id="reportPeriod"><option value="day">يومي</option><option value="month">شهري</option><option value="year">سنوي</option></select></div><div><label>التاريخ المرجعي</label><input id="reportPeriodDate" type="'+(reportPeriod==="year"?"number":"date")+'" value="'+today+'" /></div></div><div id="reportPeriodSummary" style="margin-top:12px"></div></div>';
+ h.insertAdjacentHTML("afterbegin",periodPanel);
+ const periodSelect=$("reportPeriod"),periodDate=$("reportPeriodDate"),periodSummary=$("reportPeriodSummary");
+ const fmtUsd=v=>"$"+Number(v||0).toFixed(2),fmtLbp=v=>Number(v||0).toLocaleString("en-US")+" ل.ل";
+ const dayCompare=(a,b)=>a.localeCompare(b);
+ const addDays=(day,n)=>shift(day,n);
+ const monthStart=value=>String(value).slice(0,7)+"-01";
+ const monthEnd=value=>{const d=new Date(monthStart(value)+"T12:00:00");d.setMonth(d.getMonth()+1);d.setDate(0);return dateKey(d)};
+ const yearStart=value=>String(value).slice(0,4)+"-01-01";
+ const yearEnd=value=>String(value).slice(0,4)+"-12-31";
+ const allReportDates=()=>{
+  const set=new Set();
+  [sales,purchases,expenses,topups,cash,returns,topupRecharges,maintenanceReportRows||[]].forEach(arr=>arr.forEach(x=>{if(x.created_at)set.add(dateKey(x.created_at))}));
+  registers.forEach(x=>{if(x.register_date)set.add(x.register_date)});
+  return [...set].sort(dayCompare);
+ };
+ const periodAnchor=start=>{
+  const eligible=registers.filter(x=>x.register_date<=start).sort((a,b)=>b.register_date.localeCompare(a.register_date));
+  const row=eligible[0]||null;
+  return {date:row?.register_date||start,cashUsd:Number(row?.opening_usd||0),cashLbp:Number(row?.opening_lbp||0),topUsd:Number(row?.opening_topup_usd||0),topLbp:Number(row?.opening_topup_lbp||0)};
+ };
+ const periodRows=(start,end)=>{
+  const anchor=periodAnchor(start),rows=[];
+  let bal={cashUsd:anchor.cashUsd,cashLbp:anchor.cashLbp,topUsd:anchor.topUsd,topLbp:anchor.topLbp};
+  for(let d=anchor.date;d<=end;d=addDays(d,1)){
+   const m=movement(d);
+   bal={cashUsd:bal.cashUsd+m.usdIn-(m.usdOut-m.usdTopupCost),cashLbp:bal.cashLbp+m.lbpIn-(m.lbpOut-m.lbpTopupCost),topUsd:bal.topUsd-m.usdTopupCost,topLbp:bal.topLbp+m.topupRechargeLbp-m.lbpTopupCost};
+   if(d>=start)rows.push({day:d,m,balance:{...bal}});
+  }
+  return rows;
+ };
+ const sumRows=rows=>rows.reduce((a,r)=>{const m=r.m;a.usdIn+=m.usdIn;a.usdOut+=m.usdOut;a.lbpIn+=m.lbpIn;a.lbpOut+=m.lbpOut;a.sales+=m.ds.length;a.purchases+=m.dp.length;a.expenses+=m.de.length;a.topups+=m.dt.length;a.returns+=m.dr.length;a.topupRecharge+=m.topupRechargeLbp;a.topupCost+=m.lbpTopupCost;return a},{usdIn:0,usdOut:0,lbpIn:0,lbpOut:0,sales:0,purchases:0,expenses:0,topups:0,returns:0,topupRecharge:0,topupCost:0});
+ const showDailyDetail=day=>{
+  periodDrillMonth=reportPeriod==="year"?String(day).slice(0,7):null;
+  periodSummary.querySelectorAll("[data-period-back]").forEach(x=>x.remove());
+  render(day);
+  const back=document.createElement("button");back.type="button";back.className="btn ghost";back.dataset.periodBack="1";back.textContent=reportPeriod==="year"?"رجوع إلى التقرير السنوي":"رجوع إلى التقرير الشهري";
+  periodSummary.prepend(back);
+  back.onclick=()=>drawPeriod(reportPeriod,reportPeriodValue);
+ };
+ const drawPeriod=(mode,value)=>{
+  reportPeriod=mode;reportPeriodValue=value;
+  periodSelect.value=mode;
+  periodDate.type=mode==="year"?"number":"date";
+  periodDate.value=mode==="year"?String(value).slice(0,4):value;
+  const start=mode==="year"?yearStart(value):monthStart(value);
+  const end=mode==="year"?yearEnd(value):monthEnd(value);
+  const rows=periodRows(start,end),totals=sumRows(rows),last=rows[rows.length-1];
+  const datesWithActivity=new Set(allReportDates().filter(d=>d>=start&&d<=end));
+  if(mode==="year"){
+   const months=[];
+   for(let n=1;n<=12;n++){
+    const key=String(value).slice(0,4)+"-"+String(n).padStart(2,"0");
+    const ms=key+"-01",me=monthEnd(ms),mr=rows.filter(r=>r.day>=ms&&r.day<=me);
+    if(mr.length||[...datesWithActivity].some(d=>d.startsWith(key)))months.push({key,rows:mr});
+   }
+   periodSummary.innerHTML='<div class="grid"><div class="panel"><div class="muted">مجموع وارد الدولار</div><h2>'+fmtUsd(totals.usdIn)+'</h2></div><div class="panel"><div class="muted">مجموع صادر الدولار</div><h2>'+fmtUsd(totals.usdOut)+'</h2></div><div class="panel"><div class="muted">مجموع وارد الليرة</div><h2>'+fmtLbp(totals.lbpIn)+'</h2></div><div class="panel"><div class="muted">مجموع صادر الليرة</div><h2>'+fmtLbp(totals.lbpOut)+'</h2></div></div><div class="grid"><div class="panel"><div class="muted">رصيد الجارور بالدولار بنهاية السنة</div><h2>'+fmtUsd(last?.balance.cashUsd||0)+'</h2></div><div class="panel"><div class="muted">رصيد الجارور بالليرة بنهاية السنة</div><h2>'+fmtLbp(last?.balance.cashLbp||0)+'</h2></div><div class="panel"><div class="muted">رصيد Top Up المتبقي</div><h2>'+fmtLbp(last?.balance.topLbp||0)+'</h2></div></div><div class="sectionhead"><h3>أشهر السنة</h3><span class="muted">اضغط على شهر لعرض أيامه</span></div><div class="tablewrap"><table><thead><tr><th>الشهر</th><th>عدد الحركات</th><th>وارد USD</th><th>وارد LBP</th><th>إقفال الجارور USD</th><th>إقفال الجارور LBP</th></tr></thead><tbody>'+months.map(({key,rows:mr})=>{const t=sumRows(mr),lastMonth=mr[mr.length-1];return '<tr><td><button class="btn ghost" type="button" data-period-month="'+key+'">'+key+'</button></td><td>'+(t.sales+t.purchases+t.expenses+t.topups+t.returns)+'</td><td>'+fmtUsd(t.usdIn)+'</td><td>'+fmtLbp(t.lbpIn)+'</td><td>'+fmtUsd(lastMonth?.balance.cashUsd||0)+'</td><td>'+fmtLbp(lastMonth?.balance.cashLbp||0)+'</td></tr>'}).join("")+'</tbody></table></div>';
+   periodSummary.querySelectorAll("[data-period-month]").forEach(b=>b.onclick=()=>drawPeriod("month",b.dataset.periodMonth+"-01"));
+  }else{
+   const activityRows=rows.filter(r=>datesWithActivity.has(r.day));
+   periodSummary.innerHTML='<div class="grid"><div class="panel"><div class="muted">إجمالي الوارد USD</div><h2>'+fmtUsd(totals.usdIn)+'</h2></div><div class="panel"><div class="muted">إجمالي الصادر USD</div><h2>'+fmtUsd(totals.usdOut)+'</h2></div><div class="panel"><div class="muted">إجمالي الوارد LBP</div><h2>'+fmtLbp(totals.lbpIn)+'</h2></div><div class="panel"><div class="muted">إجمالي الصادر LBP</div><h2>'+fmtLbp(totals.lbpOut)+'</h2></div></div><div class="grid"><div class="panel"><div class="muted">رصيد الجارور بالدولار بنهاية الفترة</div><h2>'+fmtUsd(last?.balance.cashUsd||0)+'</h2></div><div class="panel"><div class="muted">رصيد الجارور بالليرة بنهاية الفترة</div><h2>'+fmtLbp(last?.balance.cashLbp||0)+'</h2></div><div class="panel"><div class="muted">رصيد Top Up المستقل</div><h2>'+fmtLbp(last?.balance.topLbp||0)+'</h2></div></div><div class="sectionhead"><h3>حركة كل يوم</h3><span class="muted">اضغط على اليوم لعرض كل تفاصيله</span></div><div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الحركات</th><th>وارد USD</th><th>صادر USD</th><th>وارد LBP</th><th>صادر LBP</th><th>رصيد الجارور USD</th><th>رصيد الجارور LBP</th></tr></thead><tbody>'+activityRows.map(r=>{const m=r.m;return '<tr><td><button type="button" class="btn ghost" data-period-day="'+r.day+'">'+r.day+'</button></td><td>'+(m.ds.length+m.dp.length+m.de.length+m.dt.length+m.dc.length+m.dr.length+m.dtr.length)+'</td><td>'+fmtUsd(m.usdIn)+'</td><td>'+fmtUsd(m.usdOut)+'</td><td>'+fmtLbp(m.lbpIn)+'</td><td>'+fmtLbp(m.lbpOut)+'</td><td>'+fmtUsd(r.balance.cashUsd)+'</td><td>'+fmtLbp(r.balance.cashLbp)+'</td></tr>'}).join("")+'</tbody></table></div>';
+   periodSummary.querySelectorAll("[data-period-day]").forEach(b=>b.onclick=()=>showDailyDetail(b.dataset.periodDay));
+  }
+ };
+ periodSelect.onchange=()=>{const mode=periodSelect.value;const value=periodDate.value||today;drawPeriod(mode,value)};
+ periodDate.onchange=()=>drawPeriod(periodSelect.value,periodDate.value||today);
+ drawPeriod("day",today);
+ periodSelect.onchange=()=>{const mode=periodSelect.value;const value=periodDate.value||today;if(mode==="day"){render(value);periodSummary.innerHTML='<p class="muted">التقرير اليومي مفصّل أدناه. اختر شهري أو سنوي لعرض الكشف التجميعي.</p>';}else drawPeriod(mode,value)};
+ periodDate.onchange=()=>{if(periodSelect.value==="day"){render(periodDate.value);periodSummary.innerHTML='<p class="muted">التقرير اليومي مفصّل أدناه.</p>';}else drawPeriod(periodSelect.value,periodDate.value)};
 }
 async function settingsPage(h){
  if(!can("settings.manage"))throw Error("لا تملك صلاحية الإعدادات");
